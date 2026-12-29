@@ -6,7 +6,6 @@ La auditoría de Playwright del 21 de octubre de 2026 inspeccionó los formulari
 |---|---|---|---|
 | Docer.ar | GET `/show/`, campo `q` | La entrada de búsqueda no navegó al enviar Enter; la API devolvió HTTP 404 para la ruta de consulta. | Ruta observada; envío y extracción no confirmados |
 | Mundo EPUB | GET `/`, campo `s` | Llegó a `/?s=Mero+cristianismo` y mostró página de búsqueda, pero no se detectó una ficha con ese título. | Formulario confirmado; coincidencia no confirmada |
-| PDF Drive | GET `/search`, campo `q` | Llegó a `/search?q=Mero+cristianismo&r=1`, HTTP 200; no se detectó una ficha coincidente. | Formulario confirmado; extracción pendiente |
 | Bookmate | Sin ruta de búsqueda verificada | La portada devolvió HTTP 403/Cloudflare y no expuso formulario al navegador automatizado. La API ahora marca la fuente como no disponible sin llamar a una URL de búsqueda inventada. | Bloqueado; no simular resultados |
 | Libronera | GET `/`, campo `s` | Llegó a `/?s=Mero+cristianismo` y mostró página de búsqueda, sin ficha coincidente detectada. | Formulario confirmado; coincidencia no confirmada |
 | Epubera | GET `/`, campo `s` | Llegó a `/?s=Mero+cristianismo` y mostró página de búsqueda, sin ficha coincidente detectada. | Formulario confirmado; coincidencia no confirmada |
@@ -16,9 +15,9 @@ La auditoría de Playwright del 21 de octubre de 2026 inspeccionó los formulari
 
 ## Matriz de los 14 libros
 
-La prueba de integración ejecutó las 14 consultas contra las nueve fuentes configuradas. Detectó 3 candidatos en total para 2 de los 14 libros: dos fichas de “Pensamientos” y una de “Camino de servidumbre”, todas en Lectulandia. No detectó candidatos para los otros 12 títulos.
+La prueba de integración ejecutó las 14 consultas contra las ocho fuentes configuradas. Detectó 3 candidatos en total para 2 de los 14 libros: dos fichas de “Pensamientos” y una de “Camino de servidumbre”, todas en Lectulandia. No detectó candidatos para los otros 12 títulos.
 
-Esto **no** significa que los otros libros no existan: las respuestas vacías pueden deberse a la ausencia de coincidencias, a HTML distinto del extractor genérico, a bloqueos o a respuestas temporales. La prueba confirma que el flujo de la API responde y registra estados; todavía no valida una extracción satisfactoria en las nueve fuentes.
+Esto **no** significa que los otros libros no existan: las respuestas vacías pueden deberse a la ausencia de coincidencias, a HTML distinto del extractor genérico, a bloqueos o a respuestas temporales. La prueba confirma que el flujo de la API responde y registra estados; todavía no valida una extracción satisfactoria en las ocho fuentes.
 
 ## Criterio de verificación
 

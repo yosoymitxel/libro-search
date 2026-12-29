@@ -7,11 +7,11 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "check": "node --check src/server.js && node --check src/open-api.js && node --check \"api/[endpoint].js\" && node --check public/app.js && node --check public/catalogs.js && node --check public/other-sites.js && node --check scripts/probe-sources.mjs && node --check scripts/audit-source-forms.mjs && node --check playwright.config.js && node --check tests/search.spec.js && node --check tests/ui.spec.js && npm test",
+    "check": "node --check src/server.js && node --check src/open-api.js && node --check src/site-search.js && node --check \"api/[endpoint].js\" && node --check public/app.js && node --check public/catalogs.js && node --check public/other-sites.js && node --check scripts/probe-sources.mjs && node --check scripts/audit-source-forms.mjs && node --check playwright.config.js && node --check tests/search.spec.js && node --check tests/ui.spec.js && node --check tests/site-search.unit.js && npm test",
     "test:sources": "node scripts/probe-sources.mjs",
     "test:browser": "playwright test",
     "audit:source-forms": "node scripts/audit-source-forms.mjs",
-    "test": "node --test tests/catalogs.unit.js"
+    "test": "node --test tests/catalogs.unit.js tests/site-search.unit.js"
   },
   "engines": {
     "node": ">=20"

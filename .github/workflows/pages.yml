@@ -39,7 +39,7 @@ jobs:
         run: npm run check
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
-      - name: Audit actual search forms and submission behavior on all nine sites
+      - name: Audit actual search forms and submission behavior on all eight sites
         run: npm run audit:source-forms
       - name: Exercise the real UI and all 14 book searches in Playwright
         run: npm run test:browser

@@ -396,7 +396,7 @@ function drawView() {
   for (const tab of $("tabs").children) tab.setAttribute("aria-pressed", String(tab.dataset.vista === vista));
 }
 
-const probes = new Map(); // búsqueda → { results, sources } | "error"; solo con src/server.js, que consulta los nueve sitios
+const probes = new Map(); // búsqueda → { results, sources } | "error"; consulta los ocho sitios cuando la API está disponible
 let canProbe = false;
 async function probeSites(q) {
   canProbe = Boolean((await backend)?.sources.some(source => source.id === SITES[0].id));

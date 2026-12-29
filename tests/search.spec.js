@@ -17,18 +17,19 @@ const books = [
   "Ezra Klein, Por qué estamos polarizados"
 ];
 
-test("la API informa el estado real de los nueve sitios para los 14 libros", async ({ request }) => {
+test("la API informa el estado real de los ocho sitios para los 14 libros", async ({ request }) => {
   const sourcesResponse = await request.get("/api/sources");
   expect(sourcesResponse.ok()).toBeTruthy();
   const sourceData = await sourcesResponse.json();
-  expect(sourceData.sources).toHaveLength(12);
+  expect(sourceData.sources).toHaveLength(11);
   const docer = sourceData.sources.find(source => source.id === "docer");
   expect(docer).toBeTruthy();
   expect(docer.base).toBe("https://docer.ar");
   expect(sourceData.sources[1].id).toBe("z-library");
   expect(sourceData.sources[1].base).toBe("https://z-lib.vc");
-  expect(sourceData.sources[2].base).toBe("https://pdfdrive.pw");
-  expect(sourceData.sources.slice(9).map(source => source.id)).toEqual(["open-library", "internet-archive", "google-books"]);
+  expect(sourceData.sources[2].id).toBe("mundo-epub");
+  expect(sourceData.sources[2].base).toBe("https://mundoepub.net");
+  expect(sourceData.sources.slice(8).map(source => source.id)).toEqual(["open-library", "internet-archive", "google-books"]);
 
   const matrix = [];
   for (let start = 0; start < books.length; start += 5) {
@@ -37,7 +38,7 @@ test("la API informa el estado real de los nueve sitios para los 14 libros", asy
       const response = await request.get("/api/search", { params: { q: book }, timeout: 35_000 });
       expect(response.ok(), `API request failed for: ${book}`).toBeTruthy();
       const data = await response.json();
-      expect(data.sources).toHaveLength(9);
+      expect(data.sources).toHaveLength(8);
       const valid = data.results.filter(item => item.title && /^https?:\/\//.test(item.url));
       return {
         book,

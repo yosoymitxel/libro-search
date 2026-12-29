@@ -10,8 +10,8 @@ Auditado el 29/12/2026 en la web publicada (GitHub Pages) y en el código. "Ante
 | Buscar sin backend | Entra a la web publicada | Libros | Solo 12 enlaces "Buscar “x”" | Crítica | El navegador consulta los catálogos |
 | Internet Archive | — | Coincidencias | Se leía el HTML de una página que se arma con JavaScript: siempre vacío | Alta | API `advancedsearch`, solo colecciones de bibliotecas |
 | Google Books | — | Coincidencias | Error 429: la cuota sin clave es compartida y está agotada | Alta | Listo para `GOOGLE_BOOKS_KEY`; sin clave no bloquea ni avisa en cada búsqueda |
-| Elegir modo | Tres botones antes de buscar | Buscar y ya | El botón cambiaba de nombre según el modo | Alta | Una sola búsqueda y dos pestañas: Libros y Enlaces por sitio (los 12 de antes más Google PDF y EPUB) |
-| Saber qué sitio respondió | Mira el pie | Con resultados, sin coincidencias o sin respuesta, con enlace | Solo en modo directo | Alta | Pie agrupado por estado. Los nueve sitios se consultan solos si la app corre con `src/server.js`; en Vercel y GitHub Pages son enlaces |
+| Elegir modo | Tres botones antes de buscar | Buscar y ya | El botón cambiaba de nombre según el modo | Alta | Una sola búsqueda y dos pestañas: Libros y Enlaces por sitio (ocho sitios, tres catálogos y dos búsquedas en Google) |
+| Saber qué sitio respondió | Mira el pie | Con resultados, sin coincidencias o sin respuesta, con enlace | Solo en modo directo | Alta | Pie agrupado por estado. Los ocho sitios se consultan solos con `src/server.js` y en la función de Vercel; sin backend son enlaces |
 | Reconocer un libro | Mira la lista | Portada, autor, año | Logo del sitio y todo en una línea | Alta | Portada, título en español, original, autor, serie, año, ediciones |
 | Repetidos | Busca "Mero cristianismo" | Una obra | Un renglón por registro | Media | Una ficha por obra (mismo título y mismo autor) |
 | Filtrar y ordenar | — | Acotar | No existía | Alta | Idioma, autor, género, catálogo, años, lectura; 5 órdenes; grupos por serie, autor o década |

@@ -6,7 +6,6 @@ These are the project's fixed target sources, supplied by the user. They are not
 |---|---|---|
 | Docer.com.ar | Name/listing label | Unverified; confirm canonical domain and current search route |
 | Mundo EPUB | Name/listing label | Unverified; confirm canonical domain and current search route |
-| PDF Drive | Name/listing label | Unverified; confirm canonical domain and current search route |
 | Bookmate | “Libros — Lee en línea” listing label | Unverified; confirm canonical domain and current search route |
 | Libronera | https://libronera.com/ | Must verify live route and HTML |
 | Epubera | https://epubera.com/ | Must verify redirect/current route and HTML |

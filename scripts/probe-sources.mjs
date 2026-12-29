@@ -20,7 +20,6 @@ const BOOKS = [
 const SOURCES = [
   { name: "Docer.ar", search: q => `https://docer.ar/show/?q=${encodeURIComponent(q)}` },
   { name: "Mundo EPUB", search: q => `https://mundoepub.net/?s=${encodeURIComponent(q)}` },
-  { name: "PDF Drive", search: q => `https://www.pdfdrive.com/search?q=${encodeURIComponent(q)}` },
   { name: "Bookmate", search: () => "https://bookmate.com/", queryVerified: false },
   { name: "Libronera", search: q => `https://libronera.com/?s=${encodeURIComponent(q)}` },
   { name: "Epubera", search: q => `https://epubera1.com/?s=${encodeURIComponent(q)}` },

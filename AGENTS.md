@@ -1,20 +1,19 @@
 # Project rules — Libro Search
 
 ## Product boundary
-This project searches the exact nine user-selected sources below. Do not silently replace them with public catalogues, general web search, or other providers:
+This project searches the exact eight user-selected sources below. Do not silently replace them with public catalogues, general web search, or other providers:
 1. Docer.com.ar
 2. Mundo EPUB
-3. PDF Drive
-4. Bookmate
-5. Libronera — https://libronera.com/
-6. Epubera — https://epubera.com/
-7. Lectulandia — https://ww3.lectulandia.co/
-8. Epublandia — https://epublandia.net/
-9. Z-Library — https://z-library.im/
+3. Bookmate
+4. Libronera — https://libronera.com/
+5. Epubera — https://epubera.com/
+6. Lectulandia — https://ww3.lectulandia.co/
+7. Epublandia — https://epublandia.net/
+8. Z-Library — https://z-library.im/
 
-The nine sites live in `public/other-sites.js` and are visible on every deployment: on the home page, in "Enlaces por sitio" and in the status footer. Never remove, hide or fold them without asking the user. Open catalogues (`public/catalogs.js`) add covers, editions and filters; they do not replace the sites. The server-side query of the nine sites (`/api/search`) exists only in `src/server.js`, not on Vercel.
+The eight sites live in `public/other-sites.js` and are visible on every deployment: on the home page, in "Enlaces por sitio" and in the status footer. Never remove, hide or fold them without asking the user. Open catalogues (`public/catalogs.js`) add covers, editions and filters; they do not replace the sites. The server-side query of the eight sites (`/api/search`) runs in `src/server.js` and in the Vercel function (`api/[endpoint].js`).
 
-The first four were supplied as names/listing labels; their canonical URLs must be confirmed instead of guessed. Preserve the user's intended source list even when a source is down, redirects, or blocks automation. Report its real status and provide an official/original-site search link when known. Never claim a source works without a real test.
+Docer.com.ar, Mundo EPUB and Bookmate were supplied as names/listing labels; their canonical URLs must be confirmed instead of guessed. Preserve the user's intended source list even when a source is down, redirects, or blocks automation. Report its real status and provide an official/original-site search link when known. Never claim a source works without a real test.
 
 ## Anti-slop: honest, specific UI and copy
 - No fake book covers, fake metadata, invented counts, placeholder search results, or made-up availability.

@@ -5,7 +5,6 @@ const QUERY = "Mero cristianismo";
 const SOURCES = [
   { name: "Docer.ar", url: "https://docer.ar/" },
   { name: "Mundo EPUB", url: "https://mundoepub.net/" },
-  { name: "PDF Drive", url: "https://www.pdfdrive.com/" },
   { name: "Bookmate", url: "https://bookmate.com/" },
   { name: "Libronera", url: "https://libronera.com/" },
   { name: "Epubera", url: "https://epubera1.com/" },
