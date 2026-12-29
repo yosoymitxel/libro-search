@@ -12,6 +12,8 @@ This project searches the exact nine user-selected sources below. Do not silentl
 8. Epublandia — https://epublandia.net/
 9. Z-Library — https://z-library.im/
 
+Main results come from open catalogues (Open Library, Internet Archive library collections, Google Books) in `public/catalogs.js`. The nine sites are secondary links and are not deployed to Vercel (`.vercelignore`, `src/open-api.js`).
+
 The first four were supplied as names/listing labels; their canonical URLs must be confirmed instead of guessed. Preserve the user's intended source list even when a source is down, redirects, or blocks automation. Report its real status and provide an official/original-site search link when known. Never claim a source works without a real test.
 
 ## Anti-slop: honest, specific UI and copy

@@ -1,0 +1,571 @@
+{
+ "_": "Recorte de respuestas reales de Open Library e Internet Archive (29/12/2026)",
+ "openLibrary": {
+  "stephen king": [
+   {
+    "key": "/works/OL81613W",
+    "title": "It",
+    "author_name": [
+     "Stephen King"
+    ],
+    "first_publish_year": 1986,
+    "ebook_access": "borrowable",
+    "edition_count": 96,
+    "language": [
+     "dut",
+     "rus",
+     "ger",
+     "eng",
+     "fre",
+     "spa",
+     "ita"
+    ],
+    "cover_i": 8569284,
+    "editions": {
+     "docs": [
+      {
+       "key": "/books/OL27732019M",
+       "title": "It",
+       "language": [
+        "spa"
+       ],
+       "cover_i": 14655624
+      }
+     ]
+    }
+   },
+   {
+    "key": "/works/OL81633W",
+    "title": "The Shining",
+    "author_name": [
+     "Stephen King"
+    ],
+    "first_publish_year": 1977,
+    "ebook_access": "borrowable",
+    "edition_count": 98,
+    "language": [
+     "dut",
+     "ger",
+     "eng",
+     "fre",
+     "spa",
+     "heb"
+    ],
+    "cover_i": 12376585,
+    "editions": {
+     "docs": [
+      {
+       "key": "/books/OL13187526M",
+       "title": "El resplandor",
+       "language": [
+        "spa"
+       ],
+       "cover_i": 15241116
+      }
+     ]
+    }
+   },
+   {
+    "key": "/works/OL81626W",
+    "title": "Carrie",
+    "author_name": [
+     "Stephen King"
+    ],
+    "first_publish_year": 1974,
+    "ebook_access": "borrowable",
+    "edition_count": 121,
+    "language": [
+     "rus",
+     "ger",
+     "eng",
+     "fre",
+     "spa"
+    ],
+    "cover_i": 9256043,
+    "editions": {
+     "docs": [
+      {
+       "key": "/books/OL10353353M",
+       "title": "Carrie",
+       "language": [
+        "spa"
+       ],
+       "cover_i": 15240964
+      }
+     ]
+    }
+   },
+   {
+    "key": "/works/OL81632W",
+    "title": "'Salem’s Lot",
+    "author_name": [
+     "Stephen King"
+    ],
+    "first_publish_year": 1959,
+    "ebook_access": "borrowable",
+    "edition_count": 112,
+    "language": [
+     "fre",
+     "por",
+     "spa",
+     "eng"
+    ],
+    "cover_i": 14654118,
+    "editions": {
+     "docs": [
+      {
+       "key": "/books/OL13186507M",
+       "title": "El misterio de Salem’s Lot",
+       "language": [
+        "spa"
+       ],
+       "cover_i": 14654103
+      }
+     ]
+    }
+   },
+   {
+    "key": "/works/OL81594W",
+    "title": "Wolves of the Calla",
+    "author_name": [
+     "Stephen King"
+    ],
+    "first_publish_year": 1997,
+    "ebook_access": "borrowable",
+    "edition_count": 52,
+    "language": [
+     "rus",
+     "spa",
+     "eng"
+    ],
+    "cover_i": 14652470,
+    "series_name": [
+     "The Dark Tower"
+    ],
+    "series_position": [
+     "5"
+    ],
+    "editions": {
+     "docs": [
+      {
+       "key": "/books/OL9174960M",
+       "title": "Lobos Del Calla / Wolves of the Calla (The Dark Tower)",
+       "language": [
+        "spa"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "key": "/works/OL81628W",
+    "title": "The Gunslinger",
+    "author_name": [
+     "Stephen King"
+    ],
+    "first_publish_year": 1976,
+    "ebook_access": "borrowable",
+    "edition_count": 95,
+    "language": [
+     "dut",
+     "eng",
+     "spa"
+    ],
+    "cover_i": 8396638,
+    "series_name": [
+     "The Dark Tower"
+    ],
+    "series_position": [
+     "1"
+    ],
+    "editions": {
+     "docs": [
+      {
+       "key": "/books/OL22951852M",
+       "title": "La hierba del diablo",
+       "language": [
+        "spa"
+       ],
+       "cover_i": 14655752
+      }
+     ]
+    }
+   },
+   {
+    "key": "/works/OL81605W",
+    "title": "Danse Macabre",
+    "author_name": [
+     "Stephen King"
+    ],
+    "first_publish_year": 1980,
+    "ebook_access": "borrowable",
+    "edition_count": 48,
+    "language": [
+     "pol",
+     "ger",
+     "eng",
+     "und"
+    ],
+    "cover_i": 8443662,
+    "editions": {
+     "docs": [
+      {
+       "key": "/books/OL7777738M",
+       "title": "Stephen King's Danse Macabre",
+       "language": [
+        "eng"
+       ],
+       "cover_i": 14652710
+      }
+     ]
+    }
+   },
+   {
+    "key": "/works/OL81610W",
+    "title": "Cujo",
+    "author_name": [
+     "Stephen King"
+    ],
+    "first_publish_year": 1981,
+    "ebook_access": "printdisabled",
+    "edition_count": 82,
+    "language": [
+     "fre",
+     "eng",
+     "spa"
+    ],
+    "cover_i": 8570003,
+    "editions": {
+     "docs": [
+      {
+       "key": "/books/OL32743052M",
+       "title": "Cujo",
+       "language": [
+        "spa"
+       ],
+       "cover_i": 15240941
+      }
+     ]
+    }
+   },
+   {
+    "key": "/works/OL81616W",
+    "title": "The Drawing of the Three",
+    "author_name": [
+     "Stephen King"
+    ],
+    "first_publish_year": 1987,
+    "ebook_access": "borrowable",
+    "edition_count": 78,
+    "language": [
+     "eng",
+     "ger",
+     "spa"
+    ],
+    "cover_i": 14651245,
+    "series_name": [
+     "The Dark Tower"
+    ],
+    "series_position": [
+     "2"
+    ],
+    "editions": {
+     "docs": [
+      {
+       "key": "/books/OL37346350M",
+       "title": "LA LLEGADA DE LOS TRES",
+       "language": [
+        "spa"
+       ],
+       "cover_i": 14654776
+      }
+     ]
+    }
+   },
+   {
+    "key": "/works/OL81591W",
+    "title": "The Bachman Books (Long Walk / Rage / Roadwork / Running Man)",
+    "author_name": [
+     "Stephen King"
+    ],
+    "first_publish_year": 1985,
+    "ebook_access": "borrowable",
+    "edition_count": 19,
+    "language": [
+     "eng"
+    ],
+    "cover_i": 8565607,
+    "editions": {
+     "docs": [
+      {
+       "key": "/books/OL7572129M",
+       "title": "The Bachman Books",
+       "language": [
+        "eng"
+       ],
+       "cover_i": 14650826
+      }
+     ]
+    }
+   },
+   {
+    "key": "/works/OL16820059W",
+    "title": "Mr. Mercedes",
+    "author_name": [
+     "Stephen King"
+    ],
+    "first_publish_year": 2013,
+    "ebook_access": "borrowable",
+    "edition_count": 47,
+    "language": [
+     "eng",
+     "spa"
+    ],
+    "genre_name": [
+     "Horror",
+     "Mystery",
+     "Crime"
+    ]
+   }
+  ],
+  "mero cristianismo": [
+   {
+    "key": "/works/OL26785661W",
+    "title": "Mero Cristianismo",
+    "author_name": [
+     "C. S. Lewis"
+    ],
+    "first_publish_year": 2014,
+    "ebook_access": "no_ebook",
+    "edition_count": 1,
+    "language": [
+     "spa"
+    ],
+    "editions": {
+     "docs": [
+      {
+       "key": "/books/OL36306369M",
+       "title": "Mero Cristianismo",
+       "language": [
+        "spa"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "key": "/works/OL40931079W",
+    "title": "Mero Cristianismo",
+    "author_name": [
+     "C. S. Lewis",
+     "Javier Javier Garces",
+     "Pedro Pedro Solis"
+    ],
+    "first_publish_year": 2015,
+    "ebook_access": "no_ebook",
+    "edition_count": 1,
+    "language": [
+     "spa"
+    ],
+    "editions": {
+     "docs": [
+      {
+       "key": "/books/OL55620603M",
+       "title": "Mero Cristianismo",
+       "language": [
+        "spa"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "key": "/works/OL41452377W",
+    "title": "Mero Cristianismo (Spanish Edition)",
+    "author_name": [
+     "C. S. Lewis"
+    ],
+    "first_publish_year": 2017,
+    "ebook_access": "no_ebook",
+    "edition_count": 1,
+    "language": [
+     "spa"
+    ],
+    "editions": {
+     "docs": [
+      {
+       "key": "/books/OL56296140M",
+       "title": "Mero Cristianismo (Spanish Edition)",
+       "language": [
+        "spa"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "key": "/works/OL71056W",
+    "title": "Mere Christianity",
+    "author_name": [
+     "C. S. Lewis"
+    ],
+    "first_publish_year": 1943,
+    "ebook_access": "printdisabled",
+    "edition_count": 109,
+    "language": [
+     "rum",
+     "por",
+     "spa",
+     "eng"
+    ],
+    "cover_i": 6538891,
+    "editions": {
+     "docs": [
+      {
+       "key": "/books/OL7288627M",
+       "title": "Mero Cristianismo",
+       "language": [
+        "spa"
+       ],
+       "cover_i": 46405
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "archive": [
+  {
+   "access-restricted-item": "true",
+   "creator": "King, Stephen, 1947- author",
+   "identifier": "it0000king",
+   "language": "eng",
+   "title": "It : a novel",
+   "year": 2017
+  },
+  {
+   "access-restricted-item": "true",
+   "creator": "King, Stephen, 1947-",
+   "identifier": "elcazadordesueno0000king",
+   "language": "spa",
+   "openlibrary_work": "OL81598W",
+   "title": "El cazador de sueños",
+   "year": 2001
+  },
+  {
+   "access-restricted-item": "true",
+   "creator": [
+    "O'Nan, Stewart, 1961-",
+    "King, Stephen, 1947-"
+   ],
+   "identifier": "faithfultwodieha00onan",
+   "language": "eng",
+   "openlibrary_work": "OL14916794W",
+   "title": "Faithful : two diehard Boston Red Sox fans chronicle the historic 2004 season",
+   "year": 2005
+  },
+  {
+   "access-restricted-item": "true",
+   "creator": "Stephen King",
+   "identifier": "carrie0000king",
+   "language": "English",
+   "openlibrary_work": "OL81626W",
+   "title": "Carrie",
+   "year": 1999
+  },
+  {
+   "creator": [
+    "King, W. A.",
+    "Gordon, S. T. (Stephen T.), -1890, publisher"
+   ],
+   "identifier": "gml-us1860",
+   "title": "To thee, tenderest of mothers / by W. A. King.",
+   "year": 1862
+  },
+  {
+   "creator": [
+    "Henry, of Huntingdon, 1084?-1155",
+    "Forester, Thomas"
+   ],
+   "identifier": "chroniclecompris00henruoft",
+   "language": "eng",
+   "openlibrary_work": "OL15469609W",
+   "title": "The Chronicle : also, The Acts of Stephen, King of England",
+   "year": 1853
+  }
+ ],
+ "editions": [
+  {
+   "key": "/books/OL62578488M",
+   "title": "Carrie",
+   "publishers": [
+    "Doubleday"
+   ],
+   "publish_date": "2018",
+   "covers": [
+    15255812
+   ]
+  },
+  {
+   "key": "/books/OL62502541M",
+   "title": "Carrie",
+   "publishers": [
+    "New English Library"
+   ],
+   "publish_date": "1981",
+   "languages": [
+    {
+     "key": "/languages/eng"
+    }
+   ],
+   "number_of_pages": 222,
+   "covers": [
+    15249919
+   ],
+   "isbn_13": [
+    "9780450050879"
+   ],
+   "ocaid": "carrie0000king"
+  },
+  {
+   "key": "/books/OL61118244M",
+   "title": "Carrie",
+   "publishers": [
+    "Bastei Lübbe"
+   ],
+   "publish_date": "1991-02",
+   "languages": [
+    {
+     "key": "/languages/ger"
+    }
+   ],
+   "covers": [
+    15161842,
+    -1
+   ],
+   "isbn_10": [
+    "3404131215"
+   ]
+  },
+  {
+   "key": "/books/OL62674815M",
+   "title": "Carrie",
+   "publishers": [
+    "Sudamericana"
+   ],
+   "publish_date": "2010",
+   "languages": [
+    {
+     "key": "/languages/spa"
+    }
+   ],
+   "number_of_pages": 255,
+   "covers": [
+    15264924
+   ],
+   "isbn_13": [
+    "9789500731607"
+   ]
+  }
+ ]
+}

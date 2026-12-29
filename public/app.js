@@ -1,211 +1,435 @@
-const form = document.querySelector("#search-form");
-const input = document.querySelector("#query");
-const button = document.querySelector("#search-button");
-const heading = document.querySelector("#result-heading");
-const total = document.querySelector("#result-total");
-const resultsEl = document.querySelector("#results");
-const statusEl = document.querySelector("#source-status");
-const modeButtons = [...document.querySelectorAll("[data-mode]")];
-let mode = "links";
-let apiAvailable = false;
+import { CATALOGS, listEditions, mergeWorks, normalize, searchWorks } from "./catalogs.js";
 
-const sources = [
-  { id: "docer", name: "Docer.ar", base: "https://docer.ar", search: q => `https://docer.ar/show/?q=${encodeURIComponent(q)}` },
-  { id: "z-library", name: "Z-Library", base: "https://z-lib.vc", search: q => `https://z-lib.vc/s?q=${encodeURIComponent(q)}` },
-  { id: "pdf-drive", name: "PDF Drive", base: "https://pdfdrive.pw", search: q => `https://pdfdrive.pw/?q=${encodeURIComponent(q)}` },
-  { id: "mundo-epub", name: "Mundo EPUB", base: "https://mundoepub.net", search: q => `https://mundoepub.net/?s=${encodeURIComponent(q)}` },
-  { id: "bookmate", name: "Bookmate", base: "https://bookmate.com", search: q => `https://www.google.com/search?q=${encodeURIComponent(`site:bookmate.com "${q}"`)}`, fallback: true },
-  { id: "libronera", name: "Libronera", base: "https://libronera.com", search: q => `https://libronera.com/?s=${encodeURIComponent(q)}` },
-  { id: "epubera", name: "Epubera", base: "https://epubera1.com", search: q => `https://epubera1.com/?s=${encodeURIComponent(q)}` },
-  { id: "lectulandia", name: "Lectulandia", base: "https://ww3.lectulandia.co", search: q => `https://ww3.lectulandia.co/?s=${encodeURIComponent(q)}` },
-  { id: "epublandia", name: "Epublandia", base: "https://epublandia.app", search: q => `https://epublandia.app/search?q=${encodeURIComponent(q)}` },
-  { id: "open-library", name: "Open Library", base: "https://openlibrary.org", search: q => `https://openlibrary.org/search?q=${encodeURIComponent(q)}` },
-  { id: "google-books", name: "Google Books", base: "https://books.google.com", search: q => `https://books.google.com/books?q=${encodeURIComponent(q)}` },
-  { id: "internet-archive", name: "Internet Archive", base: "https://archive.org", search: q => `https://archive.org/search?query=${encodeURIComponent(q)}&tab=texts` }
-];
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const nf = new Intl.NumberFormat("es-PY");
+const plural = (n, one, many) => `${nf.format(n)} ${n === 1 ? one : many}`;
+const icon = name => `<svg class="ic"><use href="#i-${name}"/></svg>`;
+const STEP = 24;
+const ACCESS = { public: "Lectura libre", borrow: "Préstamo digital" };
+const GENRES = { Horror: "Terror", Mystery: "Misterio", Crime: "Policial", Thriller: "Suspenso", Adventure: "Aventura", Fantasy: "Fantasía", "Science Fiction": "Ciencia ficción", Humor: "Humor", Biography: "Biografía", History: "Historia", Philosophy: "Filosofía", Poetry: "Poesía" };
 
-for (const chip of document.querySelectorAll("[data-query]")) {
-  chip.addEventListener("click", () => {
-    input.value = chip.dataset.query || "";
-    form.requestSubmit();
+// Los nombres de idioma salen del navegador; Open Library usa códigos bibliográficos que él no conoce.
+const BIBLIOGRAPHIC = { ger: "de", fre: "fr", dut: "nl", chi: "zh", cze: "cs", gre: "el", rum: "ro", per: "fa", slo: "sk", ice: "is", baq: "eu", wel: "cy", arm: "hy", geo: "ka", mac: "mk", may: "ms", alb: "sq", bur: "my", tib: "bo" };
+const languageNames = new Intl.DisplayNames("es", { type: "language" });
+const languageName = code => {
+  const name = languageNames.of(BIBLIOGRAPHIC[code] || code);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
+/* ---------- Estado: todo vive en la dirección, así atrás, recargar y compartir funcionan ---------- */
+const FILTERS = ["afinar", "idioma", "autor", "genero", "fuente", "desde", "hasta"];
+const PARAMS = ["q", ...FILTERS, "leer", "orden", "grupo", "obra"];
+const readUrl = () => {
+  const params = new URLSearchParams(location.search);
+  return Object.fromEntries(PARAMS.map(name => [name, params.get(name) || ""]));
+};
+let state = readUrl();
+let data = null;          // respuesta de la búsqueda actual
+let shown = STEP;
+let request = 0;          // descarta respuestas viejas si se busca otra cosa mientras tanto
+const cache = new Map();  // búsquedas de esta visita
+let lastCard = null;
+
+const urlFor = changes => {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries({ ...state, ...changes })) if (value) params.set(name, value);
+  return `${location.pathname}${params.size ? `?${params}` : ""}`;
+};
+function go(changes, { replace = false } = {}) {
+  const url = urlFor(changes);
+  state = { ...state, ...changes };
+  history[replace ? "replaceState" : "pushState"](null, "", url);
+}
+
+/* ---------- API propia; si no hay backend, los catálogos se consultan desde el navegador ---------- */
+const apiBase = new URL("./", document.querySelector('meta[name="api-base"]').content.trim() || document.baseURI);
+async function api(path) {
+  const response = await fetch(new URL(`api/${path}`, apiBase));
+  if (!response.headers.get("content-type")?.includes("application/json")) throw Object.assign(new Error("Sin API"), { noApi: true });
+  const body = await response.json();
+  if (!response.ok && !body.works) throw new Error(body.error);
+  return body;
+}
+const backend = api("sources").then(body => ({ sources: body.sources }), () => null);
+const fetchWorks = async (q, page) => (await backend) ? api(`works?${new URLSearchParams({ q, page })}`) : searchWorks(q, { page });
+const fetchEditions = async work => (await backend) ? api(`editions?work=${work}`) : listEditions(work);
+
+/* ---------- Búsquedas recientes ---------- */
+const recent = {
+  get() { try { return JSON.parse(localStorage.getItem("recientes")) || []; } catch { return []; } },
+  set(list) { try { localStorage.setItem("recientes", JSON.stringify(list)); } catch { /* modo privado */ } drawRecent(); },
+  add(q) { recent.set([q, ...recent.get().filter(old => normalize(old) !== normalize(q))].slice(0, 8)); }
+};
+const drawRecent = () => {
+  const list = recent.get();
+  $("recent").innerHTML = list.map(q => `<button class="chip" type="button" data-q="${esc(q)}">${esc(q)}</button>`).join("")
+    + (list.length ? '<button class="link" type="button" data-forget>Borrar recientes</button>' : "");
+};
+
+/* ---------- Filtros ---------- */
+// Misma sintaxis de "Afinar" que Web-scrapping: palabras = todas, "/" = cualquiera, "-" = excluir.
+function matchesTerms(text, query) {
+  const has = option => (" " + text).includes(" " + option);
+  return query.trim().split(/\s+/).filter(Boolean).every(raw => {
+    const exclude = raw.length > 1 && raw.startsWith("-");
+    const options = raw.replace(/^-/, "").split("/").map(normalize).filter(Boolean);
+    return !options.length || options.some(has) !== exclude;
   });
 }
-function setMode(nextMode) {
-  mode = nextMode;
-  modeButtons.forEach(btn => {
-    const active = btn.dataset.mode === mode;
-    btn.classList.toggle("is-active", active);
-    btn.setAttribute("aria-pressed", String(active));
-  });
-  const labels = { direct: "Buscar directo", links: "Generar enlaces", dorks: "Google Dorks" };
-  button.innerHTML = `${labels[mode]} <span aria-hidden="true">↗</span>`;
-}
-modeButtons.forEach(el => el.addEventListener("click", () => {
-  if (el.dataset.mode === "direct" && !apiAvailable) return;
-  setMode(el.dataset.mode);
-}));
+const PREDICATES = {
+  afinar: (work, value) => matchesTerms(normalize([work.title, work.original, ...work.authors, work.series?.name].join(" ")), value),
+  idioma: (work, value) => work.languages.includes(value),
+  autor: (work, value) => work.authors.includes(value),
+  genero: (work, value) => work.genres.includes(value),
+  fuente: (work, value) => work.links.some(link => link.source === value),
+  desde: (work, value) => work.year >= Number(value),
+  hasta: (work, value) => work.year !== null && work.year <= Number(value),
+  leer: (work, value) => work.access === value
+};
+const filterWorks = except => data.works.filter(work => Object.entries(PREDICATES).every(([name, test]) => name === except || !state[name] || test(work, state[name])));
+const byYear = direction => (a, b) => (a.year === null) - (b.year === null) || direction * (a.year - b.year);
+const SORTS = {
+  ediciones: (a, b) => b.editions - a.editions,
+  nuevos: byYear(-1),
+  antiguos: byYear(1),
+  titulo: (a, b) => a.title.localeCompare(b.title, "es", { numeric: true })
+};
+const tally = (works, pick) => {
+  const counts = new Map();
+  for (const work of works) for (const value of pick(work)) counts.set(value, (counts.get(value) || 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]);
+};
 
-async function detectSearchApi() {
-  const directModeButton = document.querySelector('[data-mode="direct"]');
-  const configuredApiBase = document.querySelector('meta[name="api-base"]')?.content.trim() || "";
-  const endpoint = configuredApiBase
-    ? new URL("/api/sources", configuredApiBase).href
-    : new URL("./api/sources", document.baseURI).href;
-  try {
-    const response = await fetch(endpoint, { headers: { Accept: "application/json" } });
-    const contentType = response.headers.get("content-type") || "";
-    if (!response.ok || !contentType.includes("application/json")) throw new Error("API no disponible");
-    const data = await response.json();
-    if (!Array.isArray(data.sources) || data.sources.length === 0) throw new Error("API sin fuentes");
-    apiAvailable = true;
-    setMode("direct");
-    directModeButton.hidden = false;
-    directModeButton.removeAttribute("aria-hidden");
-    directModeButton.disabled = false;
-  } catch {
-    apiAvailable = false;
-    directModeButton.hidden = true;
-    directModeButton.setAttribute("aria-hidden", "true");
-    directModeButton.disabled = true;
-    setMode("links");
+function groupWorks(works) {
+  const pick = {
+    serie: work => work.series?.name,
+    autor: work => work.authors[0],
+    decada: work => work.year && String(Math.floor(work.year / 10) * 10)
+  }[state.grupo];
+  const groups = new Map();
+  for (const work of works) {
+    const name = pick(work) || "";
+    groups.set(name, [...(groups.get(name) || []), work]);
   }
+  const none = { serie: "Sin serie registrada", autor: "Sin autor", decada: "Sin fecha" }[state.grupo];
+  const list = [...groups].map(([name, items]) => ({ name, items }));
+  list.sort((a, b) => !a.name - !b.name || (state.grupo === "decada" ? (state.orden === "antiguos" ? a.name - b.name : b.name - a.name) : b.items.length - a.items.length));
+  if (state.grupo === "serie") for (const group of list) if (group.name) group.items.sort((a, b) => (parseFloat(a.series.position) || 999) - (parseFloat(b.series.position) || 999));
+  return list.map(({ name, items }) => ({ title: !name ? none : state.grupo === "decada" ? `${name}–${Number(name) + 9}` : name, items }));
 }
 
+function drawFilters() {
+  const select = (name, label, values, text) => {
+    const box = $(`f-${name}`);
+    if (state[name] && !values.some(([value]) => value === state[name])) values = [...values, [state[name], 0]];
+    box.innerHTML = `<option value="">${label}</option>` + values.map(([value, n]) => `<option value="${esc(value)}">${esc(text(value))} (${n})</option>`).join("");
+    box.value = state[name];
+    box.closest("label").hidden = values.length < 2 && !state[name];
+  };
+  select("idioma", "Todos", tally(filterWorks("idioma"), work => work.languages), languageName);
+  select("autor", "Todos", tally(filterWorks("autor"), work => work.authors).slice(0, 40), value => value);
+  select("genero", "Todos", tally(filterWorks("genero"), work => work.genres), value => GENRES[value] || value);
+  select("fuente", "Todos", tally(filterWorks("fuente"), work => new Set(work.links.map(link => link.source))), id => CATALOGS.find(catalog => catalog.id === id)?.name || id);
+  if (document.activeElement !== $("f-afinar")) $("f-afinar").value = state.afinar;
+  $("f-orden").value = state.orden;
+  $("f-grupo").value = state.grupo;
 
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-}
-function domainFor(url) {
-  try { return new URL(url).hostname.replace(/^www\\./, ""); }
-  catch { return "Enlace externo"; }
-}
-function sourceTile(url) {
-  const domain = domainFor(url);
-  const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
-  return `<span class="source-tile" title="${escapeHtml(domain)}" aria-label="Dominio: ${escapeHtml(domain)}">
-    <img src="${escapeHtml(faviconUrl)}" alt="" loading="lazy" onerror="this.hidden=true">
-    <span class="source-tile-fallback" aria-hidden="true">${escapeHtml(domain.slice(0, 2).toUpperCase())}</span>
-  </span>`;
-}
-function card({ source, title, url, format = "Búsqueda web", note = "" }) {
-  return `<article class="book-card">
-    ${sourceTile(url)}
-    <div class="book-info"><p class="book-source">${escapeHtml(source)} · ${escapeHtml(domainFor(url))}</p><h3>${escapeHtml(title)}</h3>
-    ${note ? `<p class="also-found">${escapeHtml(note)}</p>` : ""}
-    <a class="open-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Abrir búsqueda <span>↗</span></a></div>
-  </article>`;
-}
-function renderStatuses(rows) {
-  statusEl.innerHTML = rows.map(s => {
-    const label = s.status === "ok" ? "Resultados" : s.status === "empty" ? "Sin coincidencias detectadas" : s.status === "unsupported" ? "Formato no compatible" : "No disponible";
-    return `<div class="source-pill"><span class="dot ${escapeHtml(s.status)}"></span><span>${escapeHtml(s.source)}</span><span class="source-state">${escapeHtml(label)}</span><a href="${escapeHtml(s.searchUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir búsqueda en ${escapeHtml(s.source)}">↗</a></div>`;
+  const years = data.works.map(work => work.year).filter(Boolean);
+  const [min, max] = [Math.min(...years), Math.max(...years)];
+  $("range").hidden = !(max > min);
+  if (max > min) {
+    for (const [id, value] of [["f-desde", state.desde || min], ["f-hasta", state.hasta || max]]) Object.assign($(id), { min, max, value });
+    paintRange();
+  }
+
+  const chips = [["idioma", "spa", "En español"], ["leer", "public", ACCESS.public], ["leer", "borrow", ACCESS.borrow]];
+  $("quick").innerHTML = chips.map(([name, value, label]) => {
+    const n = filterWorks(name).filter(work => PREDICATES[name](work, value)).length;
+    return n || state[name] === value ? `<button class="chip" type="button" data-filter="${name}" data-value="${value}" aria-pressed="${state[name] === value}">${label} <b>${n}</b></button>` : "";
   }).join("");
+
+  const active = FILTERS.filter(name => state[name]).length;
+  $("filters-toggle").querySelector("span").textContent = active ? `Filtros (${active})` : "Filtros";
+  $("clear").hidden = !active && !state.leer;
 }
-function generatedLinkCard({ source, title, url }) {
-  return `<a class="book-card generated-link-card" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(title)}">
-    ${sourceTile(url)}
-    <span class="generated-link-info"><span class="generated-link-source">${escapeHtml(source)} · ${escapeHtml(domainFor(url))} ↗</span><span class="generated-link-title">${escapeHtml(title)}</span></span>
-  </a>`;
+function paintRange() {
+  const [from, to] = [$("f-desde"), $("f-hasta")];
+  const at = input => 100 * (input.value - input.min) / (input.max - input.min);
+  $("range-fill").style.left = `${at(from)}%`;
+  $("range-fill").style.right = `${100 - at(to)}%`;
+  $("range-out").textContent = `${from.value}–${to.value}`;
 }
-function renderGeneratedLinks(query) {
-  const cards = sources.map(s => ({
-    source: s.name, title: `Buscar “${query}”`,
-    url: s.search(query)
-  }));
-  heading.textContent = `Enlaces directos para “${query}”`;
-  total.textContent = `${cards.length} ENLACES GENERADOS`;
-  statusEl.innerHTML = "";
-  resultsEl.innerHTML = cards.map(generatedLinkCard).join("");
+
+/* ---------- Tarjetas ---------- */
+const blank = work => `<span class="blank"><strong>${esc(work.title)}</strong><span>Sin portada</span></span>`;
+const cover = (work, size = "M") => `<span class="cover">${blank(work)}${work.cover ? `<img src="${esc(work.cover.replace(/-M\.jpg$/, `-${size}.jpg`))}" alt="" loading="lazy" decoding="async">` : ""}${state.grupo === "serie" && work.series?.position && size === "M" ? `<span class="nth" aria-label="Número ${esc(work.series.position)}">${esc(work.series.position)}</span>` : ""}</span>`;
+function card(work) {
+  const facts = [work.year, work.editions > 1 && plural(work.editions, "edición", "ediciones")].filter(Boolean).join(" · ");
+  return `<li><a class="work" href="${esc(urlFor({ obra: work.id }))}" data-work="${esc(work.id)}">
+    ${cover(work)}
+    <span class="facts"><strong>${esc(work.title)}</strong>${work.original ? `<em>${esc(work.original)}</em>` : ""}
+      <span class="author">${esc(work.authors.slice(0, 2).join(", ") || "Autor sin registrar")}</span>
+      ${work.series && state.grupo !== "serie" ? `<span>${esc(work.series.name)}${work.series.position ? `, n.º ${esc(work.series.position)}` : ""}</span>` : ""}
+      ${facts ? `<span>${facts}</span>` : ""}${ACCESS[work.access] ? `<span class="access">${ACCESS[work.access]}</span>` : ""}</span>
+  </a></li>`;
 }
-function googleUrl(query) {
-  return "https://www.google.com/search?q=" + encodeURIComponent(query);
+const shelf = works => `<ul class="shelf">${works.map(card).join("")}</ul>`;
+
+function draw() {
+  const works = filterWorks();
+  if (SORTS[state.orden]) works.sort(SORTS[state.orden]);
+  drawFilters();
+  const loaded = data.works.length;
+  $("count").textContent = !loaded ? "" : works.length < loaded ? `${nf.format(works.length)} de ${plural(loaded, "libro cargado", "libros cargados")}`
+    : data.hasMore ? `${plural(loaded, "libro cargado", "libros cargados")} de unos ${nf.format(data.total)}` : plural(loaded, "libro", "libros");
+  if (!works.length) {
+    $("works").innerHTML = loaded
+      ? '<div class="empty"><strong>Ningún libro cumple estos filtros</strong><button class="btn" type="button" data-clear>Limpiar filtros</button></div>'
+      : '<div class="empty"><strong>Ningún catálogo tiene coincidencias</strong><p class="mut">Probá solo con el título o solo con el apellido del autor.</p></div>';
+  } else if (state.grupo) {
+    $("works").innerHTML = groupWorks(works).map(group => `<section class="group"><h3>${esc(group.title)} <span>${plural(group.items.length, "libro", "libros")}</span></h3>${shelf(group.items)}</section>`).join("");
+  } else {
+    $("works").innerHTML = shelf(works.slice(0, shown));
+  }
+  const hidden = state.grupo ? 0 : works.length - shown;
+  $("more").hidden = hidden <= 0 && !data.hasMore;
+  $("more").disabled = false;
+  $("more").textContent = hidden > 0 ? `Ver más (${nf.format(hidden)})` : "Traer más libros";
+  $("toolbar").hidden = $("filters").hidden = !loaded;
+  $("layout").classList.toggle("solo", !loaded);
 }
-function renderDorks(query) {
-  const safe = query.replace(/["\\\\]/g, " ").trim();
-  const dorks = [
-    {
-      source: "Google · filetype:pdf",
-      title: `Buscar “${safe}” en PDF`,
-      q: `"${safe}" filetype:pdf`,
-      format: "PDF",
-      note: "Usa el operador filetype:pdf para encontrar archivos PDF indexados."
-    },
-    {
-      source: "Google · filetype:epub",
-      title: `Buscar “${safe}” en EPUB`,
-      q: `"${safe}" filetype:epub`,
-      format: "EPUB",
-      note: "Usa el operador filetype:epub para encontrar archivos EPUB indexados."
-    }
-  ];
-  heading.textContent = `Google Dorks para “${query}”`;
-  total.textContent = "2 BÚSQUEDAS";
-  statusEl.innerHTML = "";
-  resultsEl.innerHTML = dorks.map(d => card({
-    source: d.source, title: d.title, url: googleUrl(d.q), format: d.format, note: d.note
-  })).join("");
+
+/* ---------- Búsqueda ---------- */
+function drawNotice() {
+  // Google sin clave propia falla siempre: no es una caída que haya que avisar en cada búsqueda.
+  const down = data.catalogs.filter(catalog => !catalog.ok && !catalog.needsKey);
+  $("notice").hidden = !down.length;
+  $("notice").innerHTML = down.map(({ id, name, message }) => `${esc(name)} no está en estos resultados: ${esc(message.charAt(0).toLowerCase() + message.slice(1))}. <a href="${esc(CATALOGS.find(catalog => catalog.id === id).search(state.q))}" target="_blank" rel="noopener">Buscar allá</a>`).join("<br>");
 }
-async function searchDirect(query) {
-  button.disabled = true;
-  button.innerHTML = 'Buscando <span class="spinner" aria-hidden="true"></span>';
-  heading.textContent = `Buscando “${query}”`;
-  total.textContent = "";
-  statusEl.innerHTML = "";
-  resultsEl.innerHTML = '<div class="loading-state"><span class="spinner dark"></span> Consultando la API de búsqueda…</div>';
-  try {
-    const configuredApiBase = document.querySelector('meta[name="api-base"]')?.content.trim() || "";
-    const endpoint = configuredApiBase
-      ? new URL(`/api/search?q=${encodeURIComponent(query)}`, configuredApiBase).href
-      : new URL("./api/search?q=" + encodeURIComponent(query), document.baseURI).href;
-    const response = await fetch(endpoint);
-    const contentType = response.headers.get("content-type") || "";
-    if (!contentType.includes("application/json")) {
-      throw new Error("La búsqueda directa necesita el backend Node desplegado. Mientras tanto, usá “Generar enlaces” para consultar cada web o “Google Dorks” para buscar PDF/EPUB.");
-    }
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "No se pudo completar la búsqueda.");
-    heading.textContent = `Resultados para “${data.query}”`;
-    total.textContent = `${data.results.length} RESULTADOS CANDIDATOS`;
-    renderStatuses(data.sources);
-    if (!data.results.length) {
-      resultsEl.innerHTML = '<div class="empty-state"><span class="empty-icon">⌕</span><h3>No encontramos coincidencias verificables</h3><p>Revisá los estados por fuente; un bloqueo o un extractor incompatible no significa que el libro no exista.</p></div>';
+async function search() {
+  const { q } = state;
+  const ticket = ++request;
+  document.body.dataset.view = q ? "results" : "home";
+  $("main").hidden = !q;
+  $("query").value = q;
+  document.title = q ? `${q} · Libro Search` : "Libro Search";
+  if (!q) return void closeDetail();
+  $("heading").textContent = q;
+  shown = STEP;
+  drawSites();
+  data = cache.get(q);
+  if (!data) {
+    $("notice").hidden = $("more").hidden = $("toolbar").hidden = $("filters").hidden = true;
+    $("layout").classList.remove("solo");
+    $("count").textContent = "Buscando en los catálogos…";
+    $("works").innerHTML = `<div class="shelf skel" aria-hidden="true">${'<div class="work"><span class="cover"></span><span><i></i><i></i></span></div>'.repeat(10)}</div>`;
+    try {
+      const result = await fetchWorks(q, 1);
+      if (result.catalogs.every(catalog => !catalog.ok)) throw new Error("Ningún catálogo respondió");
+      if (ticket !== request) return;
+      if (result.catalogs[0].ok) cache.set(q, result);
+      data = result;
+      recent.add(q);
+    } catch {
+      if (ticket !== request) return;
+      $("count").textContent = "";
+      $("layout").classList.add("solo");
+      $("works").innerHTML = `<div class="empty"><strong>No se pudo buscar</strong><p class="mut">${navigator.onLine ? "Los catálogos no respondieron." : "No hay conexión a internet."}</p><button class="btn" type="button" data-retry>Reintentar</button></div>`;
       return;
     }
-    resultsEl.innerHTML = data.results.map(item => card({
-      source: item.source, title: item.title, url: item.url, format: item.format || "Página del libro",
-      note: item.alsoFoundAt?.length ? `También en: ${item.alsoFoundAt.join(", ")}` : ""
-    })).join("");
-  } catch (error) {
-    heading.textContent = "La búsqueda directa necesita el backend";
-    total.textContent = "API NO CONECTADA";
-    statusEl.innerHTML = "";
-    resultsEl.innerHTML = `<div class="empty-state"><span class="empty-icon">↗</span><h3>No voy a inventar resultados</h3><p>${escapeHtml(error.message)}</p><p style="margin-top:12px"><button type="button" class="inline-action" data-fallback="links">Generar enlaces de búsqueda</button> <button type="button" class="inline-action" data-fallback="dorks">Crear Google Dorks</button></p></div>`;
-    resultsEl.querySelectorAll("[data-fallback]").forEach(el => el.addEventListener("click", () => {
-      mode = el.dataset.fallback;
-      modeButtons.forEach(btn => {
-        const active = btn.dataset.mode === mode;
-        btn.classList.toggle("is-active", active);
-        btn.setAttribute("aria-pressed", String(active));
-      });
-      if (mode === "links") renderGeneratedLinks(query); else renderDorks(query);
-    }));
-  } finally {
-    button.disabled = false;
-    const labels = { direct: "Buscar directo", links: "Generar enlaces", dorks: "Google Dorks" };
-    button.innerHTML = `${labels[mode]} <span aria-hidden="true">↗</span>`;
+  }
+  drawNotice();
+  draw();
+  openFromUrl();
+}
+async function loadMore() {
+  const visible = $("works").querySelectorAll(".work").length;
+  if (!state.grupo && filterWorks().length > shown) {
+    shown += STEP;
+  } else {
+    const current = data;
+    $("more").disabled = true;
+    $("more").textContent = "Trayendo más…";
+    try {
+      const next = await fetchWorks(state.q, current.page + 1);
+      if (!next.catalogs[0].ok) throw new Error(next.catalogs[0].message);
+      Object.assign(current, { page: next.page, hasMore: next.hasMore, works: mergeWorks(current.works, next.works) });
+      if (data !== current) return;
+      shown += STEP;
+    } catch {
+      $("more").disabled = false;
+      $("more").textContent = "No se pudo. Reintentar";
+      return;
+    }
+  }
+  draw();
+  $("works").querySelectorAll(".work")[visible]?.focus({ preventScroll: true });
+}
+
+/* ---------- Ficha de la obra ---------- */
+const linkLabel = { public: "Leer en", borrow: "Pedir prestado en", none: "Ver ficha en" };
+const catalogName = id => CATALOGS.find(catalog => catalog.id === id)?.name || id;
+const readLink = ({ source, url, access }, kind = "ghost") => `<a class="btn ${kind}" href="${esc(url)}" target="_blank" rel="noopener">${linkLabel[access]} ${esc(catalogName(source))}${icon("out")}</a>`;
+function drawDetail(work) {
+  const rank = { public: 0, borrow: 1, none: 2 };
+  const links = [...work.links].sort((a, b) => rank[a.access] - rank[b.access]);
+  const first = links.filter((link, i) => links.findIndex(other => other.source === link.source) === i);
+  const rest = links.filter(link => !first.includes(link));
+  const data = [
+    ["Primera publicación", esc(work.year)], ["Páginas", work.pages && nf.format(work.pages)],
+    ["Serie", work.series && `<button class="link" type="button" data-q="${esc(work.series.name)}">${esc(work.series.name)}${work.series.position ? `, n.º ${esc(work.series.position)}` : ""}</button>`],
+    ["Género", esc(work.genres.map(genre => GENRES[genre] || genre).join(", "))],
+    ["Idiomas", work.languages.map(languageName).sort((a, b) => (b === "Español") - (a === "Español") || a.localeCompare(b, "es")).join(", ")]
+  ].filter(([, value]) => value);
+  $("detail").innerHTML = `<div class="detail">
+    <button class="btn ghost detail-close" type="button" data-close aria-label="Cerrar">${icon("close")}</button>
+    <div class="detail-main">${cover(work, "L")}<div>
+      <h2 id="detail-title">${esc(work.title)}</h2>${work.original ? `<p class="mut">${esc(work.original)}</p>` : ""}
+      <div class="people">${work.authors.map(name => `<button class="link" type="button" data-q="${esc(name)}">${esc(name)}</button>`).join("")}</div>
+      <dl class="data">${data.map(([term, value]) => `<dt>${term}</dt><dd>${value}</dd>`).join("")}</dl>
+    </div></div>
+    <div class="reads">${first.map((link, i) => readLink(link, i === 0 && link.access !== "none" ? "" : "ghost")).join("")}
+      ${rest.length ? `<details><summary>${plural(rest.length, "registro más", "registros más")} de esta obra</summary><div class="reads">${rest.map(link => readLink(link)).join("")}</div></details>` : ""}</div>
+    <section class="editions" id="editions" aria-live="polite"></section>
+  </div>`;
+  if (/^OL\d+W$/.test(work.id)) drawEditions(work);
+}
+async function drawEditions(work) {
+  const box = $("editions");
+  box.innerHTML = '<h3>Ediciones</h3><p class="mut">Cargando ediciones…</p>';
+  try {
+    const { editions, total } = await fetchEditions(work.id);
+    if (!box.isConnected) return;
+    const groups = tally(editions, edition => [edition.language]).sort((a, b) => (b[0] === "spa") - (a[0] === "spa") || !a[0] - !b[0] || b[1] - a[1]);
+    box.innerHTML = `<h3>${plural(total, "edición", "ediciones")}</h3>${total > editions.length ? `<p class="mut">Se muestran ${editions.length}. <a class="link" href="https://openlibrary.org/works/${work.id}" target="_blank" rel="noopener">Ver todas en Open Library</a></p>` : ""}`
+      + groups.map(([language, n], i) => `<details${i === 0 ? " open" : ""}><summary><b>${language ? esc(languageName(language)) : "Idioma sin registrar"}</b> ${n}</summary><ul>${editions.filter(edition => edition.language === language).map(edition => `<li>
+        <span class="cover">${edition.cover ? `<img src="${esc(edition.cover)}" alt="" loading="lazy">` : ""}</span>
+        <div><a href="${esc(edition.url)}" target="_blank" rel="noopener">${esc(edition.title || work.title)}</a>
+        <p class="mut">${esc([edition.publisher, edition.year, edition.pages && `${edition.pages} págs.`, edition.isbn && `ISBN ${edition.isbn}`].filter(Boolean).join(" · "))}</p>
+        ${edition.archive ? `<a class="access" href="${esc(edition.archive)}" target="_blank" rel="noopener">Ver en Internet Archive</a>` : ""}</div></li>`).join("")}</ul></details>`).join("");
+  } catch {
+    if (box.isConnected) box.innerHTML = '<h3>Ediciones</h3><p class="mut">Open Library no devolvió las ediciones. <button class="link" type="button" data-editions>Reintentar</button></p>';
   }
 }
-detectSearchApi();
+function openFromUrl() {
+  const work = state.obra && data?.works.find(item => item.id === state.obra);
+  if (!work) return closeDetail();
+  drawDetail(work);
+  if (!$("detail").open) $("detail").showModal();
+  $("detail").scrollTop = 0;
+}
+function closeDetail() { if ($("detail").open) $("detail").close(); }
 
-form.addEventListener("submit", event => {
-  event.preventDefault();
-  const query = input.value.trim();
-  if (query.length < 2) return;
-  if (mode === "links") renderGeneratedLinks(query);
-  else if (mode === "dorks") renderDorks(query);
-  else if (apiAvailable) searchDirect(query);
-  else {
-    setMode("links");
-    renderGeneratedLinks(query);
+/* ---------- Buscadores de cada sitio ---------- */
+const siteLinks = (sites, q) => `<div class="chips">${sites.map(site => `<a class="chip" href="${esc(site.search(q))}" target="_blank" rel="noopener">${esc(site.name)}${icon("out")}</a>`).join("")}</div>`;
+async function drawSites() {
+  const { q } = state;
+  const info = await backend;
+  const local = info?.sources.some(source => !CATALOGS.some(catalog => catalog.id === source.id));
+  // Un backend que solo declara catálogos abiertos (Vercel) no muestra otros sitios.
+  const others = !info || local ? (await import("./other-sites.js").catch(() => ({}))).OTHER_SITES : null;
+  if (q !== state.q) return;
+  $("sites").innerHTML = `<h2>Buscar “${esc(q)}” en cada sitio</h2>${siteLinks(CATALOGS, q)}`
+    + (others ? `<details><summary>Otros sitios, sin verificar</summary>${siteLinks(others, q)}${local ? '<button class="link" type="button" data-others>Consultar estos sitios desde acá</button><div id="others" aria-live="polite"></div>' : ""}</details>` : "");
+}
+async function searchOthers() {
+  const box = $("others");
+  box.innerHTML = '<p class="mut">Consultando…</p>';
+  try {
+    const { results, sources } = await api(`search?${new URLSearchParams({ q: state.q })}`);
+    const label = { ok: "con enlaces", empty: "sin coincidencias detectadas", unsupported: "formato no compatible", error: "no disponible" };
+    box.innerHTML = `<p class="mut">${sources.map(source => `${esc(source.source)}: ${label[source.status]}`).join(" · ")}</p>
+      <ul class="found">${results.map(item => `<li><a href="${esc(item.url)}" target="_blank" rel="noopener">${esc(item.title)}</a> <span class="mut">${esc([item.source, ...(item.alsoFoundAt || [])].join(", "))}</span></li>`).join("")}</ul>`;
+  } catch {
+    box.innerHTML = '<p class="mut">No se pudo consultar estos sitios.</p>';
+  }
+}
+
+/* ---------- Eventos ---------- */
+const EMPTY = Object.fromEntries(PARAMS.map(name => [name, ""]));
+function newSearch(q) {
+  q = q.trim().slice(0, 120);
+  if (q.length < 2) return;
+  closeDetail();
+  go({ ...EMPTY, q, orden: state.orden, grupo: state.grupo });
+  search();
+  scrollTo(0, 0);
+}
+function setFilter(changes) {
+  go(changes, { replace: true });
+  shown = STEP;
+  draw();
+}
+const clearFilters = () => { $("f-afinar").value = ""; setFilter({ ...Object.fromEntries(FILTERS.map(name => [name, ""])), leer: "" }); };
+
+$("search").addEventListener("submit", event => { event.preventDefault(); $("query").blur(); newSearch($("query").value); });
+$("more").addEventListener("click", loadMore);
+$("filters").addEventListener("submit", event => event.preventDefault());
+$("clear").addEventListener("click", clearFilters);
+$("filters-toggle").addEventListener("click", event => event.currentTarget.setAttribute("aria-expanded", String($("filters").classList.toggle("open"))));
+for (const name of ["idioma", "autor", "genero", "fuente", "orden", "grupo"]) $(`f-${name}`).addEventListener("change", event => setFilter({ [name]: event.target.value }));
+let typing;
+$("f-afinar").addEventListener("input", event => { clearTimeout(typing); typing = setTimeout(() => setFilter({ afinar: event.target.value.trim() }), 160); });
+for (const name of ["desde", "hasta"]) {
+  const input = $(`f-${name}`);
+  input.addEventListener("input", () => {
+    const [from, to] = [$("f-desde"), $("f-hasta")];
+    if (Number(from.value) > Number(to.value)) input.value = (name === "desde" ? to : from).value;
+    paintRange();
+  });
+  input.addEventListener("change", () => setFilter({ [name]: input.value === (name === "desde" ? input.min : input.max) ? "" : input.value }));
+}
+$("share").addEventListener("click", async event => {
+  const label = event.currentTarget.querySelector("span");
+  try {
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) return void await navigator.share({ title: document.title, url: location.href });
+    await navigator.clipboard.writeText(location.href);
+    label.textContent = "Enlace copiado";
+  } catch (error) {
+    if (error.name !== "AbortError") label.textContent = "Copiá la dirección del navegador";
+  }
+  setTimeout(() => { label.textContent = "Compartir"; }, 2500);
+});
+document.addEventListener("click", event => {
+  const at = selector => event.target.closest?.(selector);
+  if (at("[data-q]")) return newSearch(at("[data-q]").dataset.q);
+  if (at("[data-forget]")) return recent.set([]);
+  if (at("[data-clear]")) return clearFilters();
+  if (at("[data-retry]")) return search();
+  if (at("[data-others]")) return searchOthers();
+  if (at("[data-editions]")) return drawEditions(data.works.find(work => work.id === state.obra));
+  if (at("[data-filter]")) {
+    const { filter, value } = at("[data-filter]").dataset;
+    setFilter({ [filter]: state[filter] === value ? "" : value });
+    return $("quick").querySelector(`[data-value="${value}"]`)?.focus();
+  }
+  if (at("[data-close]") || event.target === $("detail")) return closeDetail();
+  if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+  if (at("[data-home]")) { event.preventDefault(); go(EMPTY); search(); return; }
+  if (at("[data-work]")) {
+    event.preventDefault();
+    lastCard = at("[data-work]").dataset.work;
+    go({ obra: lastCard });
+    openFromUrl();
   }
 });
+// Cerrar la ficha (Escape, fondo o botón) la saca también de la dirección.
+$("detail").addEventListener("close", event => {
+  if (event.target.open) return; // se reabrió antes de que llegara el aviso
+  if (state.obra) go({ obra: "" }, { replace: true });
+  if (lastCard) document.querySelector(`[data-work="${CSS.escape(lastCard)}"]`)?.focus({ preventScroll: true });
+});
+// Si la portada no carga queda el título escrito que está detrás. Open Library responde 1×1 cuando no la tiene.
+document.addEventListener("error", event => { if (event.target.matches?.(".cover img")) event.target.remove(); }, true);
+document.addEventListener("load", event => { if (event.target.matches?.(".cover img") && event.target.naturalWidth < 2) event.target.remove(); }, true);
+addEventListener("popstate", () => {
+  const { q } = state;
+  state = readUrl();
+  if (state.q !== q || !data) return search();
+  draw();
+  openFromUrl();
+});
+
+drawRecent();
+search();

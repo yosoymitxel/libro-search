@@ -1,36 +1,27 @@
-# Design direction — Libro Search
+# Diseño de Libro Search
 
-This document is the project's visual contract. Use the principles of Impeccable for intentional hierarchy and a clear product identity; use Anti-Slop to reject generic AI UI patterns.
+Un estante, no un panel: la portada identifica el libro y la interfaz se corre.
 
-## Product feel
-A focused, editorial book-finding tool: quiet, legible, slightly literary, and quick. The interface should make the search query and source-by-source reliability the most important elements.
+## Jerarquía
+1. Buscador. Al entrar ocupa la pantalla; con resultados pasa a una fila.
+2. Portadas con título, autor y dónde se puede leer.
+3. Filtros y orden, al costado en PC y plegados en teléfono, para que la primera pantalla muestre libros.
+4. Buscadores de cada sitio, al final. El estado de un catálogo aparece solo si falla.
 
-## Hierarchy
-1. Search input and submit action.
-2. Search query and total of verified results.
-3. Results with title, source, and a direct original-source link.
-4. Per-source status, clearly separated from actual book results.
-5. Supporting information and limitations.
+## Decisiones
+- **Color:** neutros y verde de Web-scrapping (sección Compras), para que las apps se sientan de la misma familia. El verde marca acción y filtro activo; el resto del color lo ponen las portadas. Claro u oscuro según el sistema.
+- **Letra:** Bricolage Grotesque en títulos y Onest en texto, también de Web-scrapping.
+- **Radios:** 4 px en portadas (son objetos), 8 en chips, 12 en controles, 16 en el buscador.
+- **Sombra:** solo en portadas. Una portada levantada al pasar el mouse es el único movimiento de la grilla.
+- **Título en español primero** cuando el catálogo tiene esa edición, con el original debajo.
+- **Sin portada:** el título escrito sobre gris y "Sin portada". Nunca una portada inventada.
+- **Portadas:** se piden al servicio de cada catálogo; no se copian al repo.
+- **Número de serie** sobre la portada solo al agrupar por serie, donde el orden importa.
+- **Ficha en panel lateral:** deja ver el listado y se cierra con Escape o atrás.
 
-## Visual language
-- Warm near-black surfaces with restrained lime/olive accent are acceptable as the current prototype direction; use accent only for primary actions, focus, and meaningful status.
-- Typography must be readable at mobile sizes. Use a small, deliberate type scale and avoid excessively tight display text.
-- Use thin borders and spacing before shadows. No glassmorphism, neon glows, decorative gradient blobs, or nested card stacks.
-- Do not show fabricated book covers. Until real cover metadata is sourced, use a neutral typographic placeholder that is clearly not a cover.
-- Source status must use text as well as color, so color is never the only signal.
-- Responsive first: one-column results on narrow screens; no horizontal overflow.
-- Keep motion minimal and honor reduced-motion preferences.
+## Reglas de datos
+- Se unen registros por identificador, o por título y apellido del primer autor. Sin autor no se une nada.
+- Nada de años, géneros ni series deducidos: si el catálogo no lo tiene, no se muestra.
 
-## Result design
-A result should display only verified fields. Minimum: title, source name, and original URL. Author, language, format, publication year, and cover may appear only when extracted and validated. Duplicate detection must not merge unrelated editions just because titles are similar.
-
-## States
-- Idle: explain that the query searches the configured sources.
-- Loading: show that sources are being queried, without fabricated progress.
-- Success: distinguish result count from number of sources responding.
-- Partial failure: show each source's own state and allow opening its search page.
-- Empty: say that no result was detected; do not imply that the book does not exist.
-- Error: actionable, plain-language explanation.
-
-## Quality gate
-Before calling the interface done, inspect it at mobile and desktop widths, test keyboard focus and form submission, check long titles and source names, and confirm that status labels match actual API responses.
+## Antes de dar por lista una pantalla
+Revisarla a 390 y 1440 px, en claro y oscuro, con teclado, sin red y con un catálogo caído.

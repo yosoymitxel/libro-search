@@ -1,0 +1,132 @@
+import { readFileSync } from "node:fs";
+import { test, expect } from "@playwright/test";
+
+const fixture = JSON.parse(readFileSync(new URL("./fixtures/catalogs.json", import.meta.url)));
+const json = (route, body, status = 200) => route.fulfill({ status, json: body, headers: { "access-control-allow-origin": "*" } });
+
+// Sin backend: el navegador consulta los catálogos. Las respuestas son recortes reales, así la prueba no depende de la red.
+test.beforeEach(async ({ page }) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, route => {
+    const url = new URL(route.request().url());
+    if (url.hostname === "covers.openlibrary.org") return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#8a5a44"/></svg>' });
+    if (url.pathname.endsWith("/editions.json")) return json(route, { size: 121, entries: fixture.editions });
+    if (url.hostname === "openlibrary.org") {
+      const docs = fixture.openLibrary[url.searchParams.get("q")?.toLowerCase()] || [];
+      return json(route, { numFound: docs.length, docs });
+    }
+    if (url.hostname === "archive.org" && url.pathname.includes("advancedsearch")) return json(route, { response: { docs: fixture.archive } });
+    if (url.hostname === "www.googleapis.com") return json(route, {}, 429);
+    return route.abort();
+  });
+  await page.route("**/api/**", route => route.fulfill({ status: 404, contentType: "text/html", body: "no" }));
+});
+
+const find = async (page, q) => {
+  await page.getByRole("searchbox", { name: "Título, autor o tema" }).fill(q);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".work[data-work]").first()).toBeVisible();
+};
+const titles = page => page.locator(".work[data-work] strong:not(.blank strong)").allTextContents();
+
+test("buscar un autor muestra portadas, título en español y dónde leer", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Buscá un libro" })).toBeVisible();
+  await find(page, "stephen king");
+  await expect(page).toHaveURL(/\?q=stephen\+king$/);
+  const card = page.locator('[data-work="OL81633W"]');
+  await expect(card).toContainText("El resplandor");
+  await expect(card).toContainText("The Shining");
+  await expect(card).toContainText("Préstamo digital");
+  await expect(card.locator("img")).toHaveCount(1);
+  await expect(page.locator("#notice")).toBeHidden();
+});
+
+test("filtros, orden y grupos quedan en la dirección y sobreviven a recargar", async ({ page }) => {
+  await page.goto("/?q=stephen+king");
+  await page.locator("#quick").getByRole("button", { name: /En español/ }).click();
+  await expect(page).toHaveURL(/idioma=spa/);
+  expect(await titles(page)).not.toContain("Danse Macabre");
+  await page.getByLabel("Agrupar").selectOption("serie");
+  const series = page.locator(".group").first();
+  await expect(series.getByRole("heading")).toContainText("The Dark Tower");
+  expect(await series.locator(".facts strong").allTextContents()).toEqual(["La hierba del diablo", "LA LLEGADA DE LOS TRES", "Lobos Del Calla"]);
+  await page.reload();
+  await expect(page.locator(".group").first().getByRole("heading")).toContainText("The Dark Tower");
+  await page.getByLabel("Agrupar").selectOption("");
+  await page.getByLabel("Orden").selectOption("antiguos");
+  expect((await titles(page))[0]).toBe("El misterio de Salem’s Lot");
+});
+
+test("afinar excluye palabras y un filtro sin resultados se puede limpiar", async ({ page }) => {
+  await page.goto("/?q=stephen+king&afinar=carrie/cujo");
+  await expect(page.locator(".work[data-work]")).toHaveCount(2);
+  await page.goto("/?q=stephen+king&afinar=carrie+-carrie");
+  await expect(page.getByText("Ningún libro cumple estos filtros")).toBeVisible();
+  await page.locator("[data-clear]").click();
+  await expect(page).toHaveURL(/\?q=stephen\+king$/);
+  await expect(page.locator(".work[data-work]").nth(5)).toBeVisible();
+});
+
+test("la ficha agrupa ediciones por idioma, se comparte por enlace y atrás vuelve al listado", async ({ page }) => {
+  await page.goto("/?q=stephen+king");
+  await page.locator('[data-work="OL81626W"]').click();
+  const detail = page.getByRole("dialog");
+  await expect(detail.getByRole("heading", { name: "Carrie" })).toBeVisible();
+  await expect(detail.getByRole("link", { name: /Pedir prestado en Internet Archive/ })).toHaveAttribute("href", "https://archive.org/details/carrie0000king");
+  await expect(detail.locator("#editions summary").first()).toContainText("Español");
+  await expect(detail.getByText("Sudamericana")).toBeVisible();
+  await page.goBack();
+  await expect(detail).toBeHidden();
+  await page.goForward();
+  await expect(detail).toBeVisible();
+  await page.reload();
+  await expect(detail.getByRole("heading", { name: "Carrie" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).not.toHaveURL(/obra=/);
+});
+
+test("un catálogo caído se avisa y el resto se muestra", async ({ page }) => {
+  await page.route("https://archive.org/advancedsearch.php*", route => json(route, {}, 503));
+  await page.goto("/?q=stephen+king");
+  await expect(page.locator("#notice")).toContainText("Internet Archive no está en estos resultados: respondió con error 503");
+  await expect(page.locator(".work[data-work]").nth(5)).toBeVisible();
+});
+
+test("sin resultados y sin conexión se explican", async ({ page }) => {
+  await page.route("https://archive.org/advancedsearch.php*", route => json(route, { response: { docs: [] } }));
+  await page.goto("/?q=zzzz");
+  await expect(page.getByText("Ningún catálogo tiene coincidencias")).toBeVisible();
+  await page.route(/openlibrary|archive|googleapis/, route => route.abort());
+  await page.goto("/?q=stephen+king");
+  await expect(page.getByText("No se pudo buscar")).toBeVisible();
+  await page.unrouteAll();
+  await page.route(/openlibrary\.org\/search/, route => json(route, { numFound: 1, docs: fixture.openLibrary["stephen king"].slice(0, 1) }));
+  await page.route("**/api/**", route => route.fulfill({ status: 404, contentType: "text/html", body: "no" }));
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.locator(".work[data-work]")).toHaveCount(1);
+});
+
+test("los sitios externos siguen disponibles y un backend de catálogos abiertos no los muestra", async ({ page }) => {
+  await page.goto("/?q=Mero+cristianismo");
+  await page.getByText("Otros sitios, sin verificar").click();
+  await expect(page.locator("#sites .chip")).toHaveCount(14);
+  await expect(page.getByRole("link", { name: "Docer.ar" })).toHaveAttribute("href", "https://docer.ar/show/?q=Mero%20cristianismo");
+  await expect(page.getByRole("link", { name: "Bookmate" })).toHaveAttribute("href", /google\.com\/search\?q=.*site%3Abookmate\.com/);
+  await expect(page.getByRole("link", { name: "Google: PDF" })).toHaveAttribute("href", /filetype%3Apdf/);
+
+  await page.route("**/api/sources", route => json(route, { sources: [{ id: "open-library" }, { id: "internet-archive" }, { id: "google-books" }] }));
+  await page.route("**/api/works*", route => json(route, { query: "Mero cristianismo", page: 1, total: 0, hasMore: false, works: [], catalogs: [{ id: "open-library", ok: true }] }));
+  await page.goto("/?q=Mero+cristianismo");
+  await expect(page.locator("#sites .chip")).toHaveCount(3);
+  await expect(page.getByText("Otros sitios")).toHaveCount(0);
+});
+
+test("en 360 px no hay desborde y los filtros se abren con su botón", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/?q=stephen+king");
+  await expect(page.locator(".work[data-work]").first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await expect(page.locator("#filters")).toBeHidden();
+  await page.getByRole("button", { name: "Filtros", exact: true }).click();
+  await expect(page.getByLabel("Idioma")).toBeVisible();
+});

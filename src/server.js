@@ -2,6 +2,8 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CATALOGS } from "../public/catalogs.js";
+import { handleOpenApi } from "./open-api.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -16,10 +18,7 @@ const SOURCES = [
   { id: "libronera", name: "Libronera", base: "https://libronera.com", search: q => `https://libronera.com/?s=${encodeURIComponent(q)}` },
   { id: "epubera", name: "Epubera", base: "https://epubera1.com", search: q => `https://epubera1.com/?s=${encodeURIComponent(q)}` },
   { id: "lectulandia", name: "Lectulandia", base: "https://ww3.lectulandia.co", search: q => `https://ww3.lectulandia.co/?s=${encodeURIComponent(q)}` },
-  { id: "epublandia", name: "Epublandia", base: "https://epublandia.app", search: q => `https://epublandia.app/search?q=${encodeURIComponent(q)}` },
-  { id: "open-library", name: "Open Library", base: "https://openlibrary.org", search: q => `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}`, api: "open-library" },
-  { id: "google-books", name: "Google Books", base: "https://books.google.com", search: q => `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}`, api: "google-books" },
-  { id: "internet-archive", name: "Internet Archive", base: "https://archive.org", search: q => `https://archive.org/search?query=${encodeURIComponent(q)}&tab=texts` }
+  { id: "epublandia", name: "Epublandia", base: "https://epublandia.app", search: q => `https://epublandia.app/search?q=${encodeURIComponent(q)}` }
 ];
 
 function decodeEntities(value) {
@@ -82,20 +81,6 @@ function parseLinks(html, source, query, finalUrl = source.base) {
 }
 async function searchSource(source, query) {
   const searchUrl = source.search(query);
-  if (source.api) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    try {
-      const response = await fetch(searchUrl, { signal: controller.signal, headers: { "user-agent": USER_AGENT, "accept": "application/json" } });
-      if (!response.ok) return { source: source.name, sourceId: source.id, status: "error", message: `HTTP ${response.status}`, searchUrl, results: [] };
-      const data = await response.json();
-      const records = source.api === "open-library" ? (data.docs || []).map(book => ({ title: book.title, url: book.key ? `https://openlibrary.org${book.key}` : "", author: (book.author_name || []).slice(0, 3).join(", "), year: book.first_publish_year })) : (data.items || []).map(item => ({ title: item.volumeInfo?.title, url: item.id ? `https://books.google.com/books?id=${encodeURIComponent(item.id)}` : "", author: (item.volumeInfo?.authors || []).slice(0, 3).join(", "), year: item.volumeInfo?.publishedDate }));
-      const results = records.filter(item => item.title && item.url && isRelevantTitle(item.title, query)).slice(0, 12).map((item, i) => ({ id: `${source.id}-${i}`, title: item.title, url: item.url, format: "Ficha bibliográfica", source: source.name, sourceId: source.id, query, author: item.author || "", year: item.year || "" }));
-      return { source: source.name, sourceId: source.id, status: results.length ? "ok" : "empty", message: results.length ? `${results.length} coincidencias bibliográficas reales` : "La API respondió, pero no devolvió títulos que coincidan con la consulta", searchUrl, results };
-    } catch (error) {
-      return { source: source.name, sourceId: source.id, status: "error", message: error?.name === "AbortError" ? "Tiempo de espera agotado" : (error?.cause?.code || error?.message || "Error de conexión"), searchUrl, results: [] };
-    } finally { clearTimeout(timer); }
-  }
   if (source.searchMode === "blocked-unverified") {
     return {
       source: source.name, sourceId: source.id, status: "error",
@@ -128,8 +113,8 @@ async function searchSource(source, query) {
     return { source: source.name, sourceId: source.id, status: "error", message: timeout ? "Tiempo de espera agotado" : (error?.cause?.code || error?.message || "Error de conexión"), searchUrl, results: [] };
   } finally { clearTimeout(timer); }
 }
-function send(res, status, body, type = "application/json; charset=utf-8") {
-  res.writeHead(status, { "content-type": type, "x-content-type-options": "nosniff", "cache-control": "no-store" });
+function send(res, status, body, type = "application/json; charset=utf-8", cache = "no-store") {
+  res.writeHead(status, { "content-type": type, "x-content-type-options": "nosniff", "cache-control": cache });
   res.end(type.startsWith("application/json") ? JSON.stringify(body) : body);
 }
 const mime = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml" };
@@ -137,7 +122,12 @@ const mime = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=u
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   if (url.pathname === "/api/sources") {
-    return send(res, 200, { sources: SOURCES.map(({ id, name, base }) => ({ id, name, base, status: "experimental" })) });
+    const sites = SOURCES.map(({ id, name, base }) => ({ id, name, base, status: "experimental" }));
+    return send(res, 200, { sources: [...sites, ...CATALOGS.map(({ id, name, base }) => ({ id, name, base }))] });
+  }
+  if (url.pathname === "/api/works" || url.pathname === "/api/editions") {
+    const { status, body, cache } = await handleOpenApi(url.pathname.slice(5), url.searchParams);
+    return send(res, status, body, undefined, cache);
   }
   if (url.pathname === "/api/search") {
     const query = (url.searchParams.get("q") || "").trim();
@@ -154,10 +144,9 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { query, searchedAt: new Date().toISOString(), sourceCount: SOURCES.length, results: [...unique.values()], sources: results });
   }
   if (url.pathname.startsWith("/api/")) return send(res, 404, { error: "Endpoint no encontrado." });
-  const requested = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname).replace(/^\/+/, "");
-  const safe = normalize(requested).replace(/^(\.\.(\/|\\|$))+/, "");
-  const path = join(ROOT, "public", safe);
   try {
+    const path = url.pathname === "/" ? join(ROOT, "index.html") : normalize(join(ROOT, decodeURIComponent(url.pathname)));
+    if (url.pathname !== "/" && !path.startsWith(join(ROOT, "public/"))) throw new Error("Fuera de public/");
     const content = await readFile(path);
     return send(res, 200, content, mime[extname(path)] || "application/octet-stream");
   } catch {
