@@ -268,6 +268,8 @@ async function search() {
       if (result.catalogs[0].ok) cache.set(q, result);
       data = result;
       recent.add(q);
+      // La segunda tanda llega sola, para que filtros y grupos tengan más con qué trabajar.
+      if (result.hasMore) fetchNext(result).then(() => { if (data === result) draw(); }, () => {});
     } catch {
       if (ticket !== request) return;
       $("count").textContent = "";
@@ -281,6 +283,13 @@ async function search() {
   draw();
   openFromUrl();
 }
+async function fetchNext(current) {
+  current.next ??= fetchWorks(state.q, current.page + 1).then(next => {
+    if (!next.catalogs[0].ok) throw new Error(next.catalogs[0].message);
+    Object.assign(current, { page: next.page, hasMore: next.hasMore, works: mergeWorks(current.works, next.works) });
+  }).finally(() => { current.next = null; });
+  return current.next;
+}
 async function loadMore() {
   const visible = $("works").querySelectorAll(".work").length;
   if (!state.grupo && filterWorks().length > shown) {
@@ -290,9 +299,7 @@ async function loadMore() {
     $("more").disabled = true;
     $("more").textContent = "Trayendo más…";
     try {
-      const next = await fetchWorks(state.q, current.page + 1);
-      if (!next.catalogs[0].ok) throw new Error(next.catalogs[0].message);
-      Object.assign(current, { page: next.page, hasMore: next.hasMore, works: mergeWorks(current.works, next.works) });
+      await fetchNext(current);
       if (data !== current) return;
       shown += STEP;
     } catch {
