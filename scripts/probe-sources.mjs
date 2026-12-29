@@ -24,7 +24,7 @@ const SOURCES = [
   { name: "Libronera", search: q => `https://libronera.com/?s=${encodeURIComponent(q)}` },
   { name: "Epubera", search: q => `https://epubera1.com/?s=${encodeURIComponent(q)}` },
   { name: "Lectulandia", search: q => `https://ww3.lectulandia.co/?s=${encodeURIComponent(q)}` },
-  { name: "Epublandia", search: q => `https://epublandia.net/?s=${encodeURIComponent(q)}` },
+  { name: "Epublandia", search: q => `https://epublandia.app/search?q=${encodeURIComponent(q)}` },
   { name: "Z-Library", search: q => `https://z-lib.vc/s?q=${encodeURIComponent(q)}` }
 ];
 

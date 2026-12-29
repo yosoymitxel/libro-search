@@ -1,24 +1,25 @@
 # Estado de las fuentes
 
-La auditoría de Playwright del 21 de octubre de 2026 inspeccionó los formularios reales y probó una búsqueda de “Mero cristianismo”. El método y los parámetros de abajo se observaron en el HTML; no se infieren solo por el nombre del sitio.
+Última verificación manual: 29 de diciembre de 2026. Las rutas y los extractores se implementaron en `src/site-search.js` y se comparten entre el servidor local y la función de Vercel. Cada fuente se consulta por separado: una fuente caída o bloqueada no afecta a las demás y nunca se rellenan resultados inventados.
 
-| Fuente | Formulario observado | Resultado de la prueba | Estado |
+| Fuente | Búsqueda usada | Extractor | Estado observado |
 |---|---|---|---|
-| Docer.ar | GET `/show/`, campo `q` | La entrada de búsqueda no navegó al enviar Enter; la API devolvió HTTP 404 para la ruta de consulta. | Ruta observada; envío y extracción no confirmados |
-| Mundo EPUB | GET `/`, campo `s` | Llegó a `/?s=Mero+cristianismo` y mostró página de búsqueda, pero no se detectó una ficha con ese título. | Formulario confirmado; coincidencia no confirmada |
-| Bookmate | Sin ruta de búsqueda verificada | La portada devolvió HTTP 403/Cloudflare y no expuso formulario al navegador automatizado. La API ahora marca la fuente como no disponible sin llamar a una URL de búsqueda inventada. | Bloqueado; no simular resultados |
-| Libronera | GET `/`, campo `s` | Llegó a `/?s=Mero+cristianismo` y mostró página de búsqueda, sin ficha coincidente detectada. | Formulario confirmado; coincidencia no confirmada |
-| Epubera | GET `/`, campo `s` | Llegó a `/?s=Mero+cristianismo` y mostró página de búsqueda, sin ficha coincidente detectada. | Formulario confirmado; coincidencia no confirmada |
-| Lectulandia | GET `/`, campo `s` | El formulario existe; la consulta de “Mero cristianismo” no dio coincidencia. En la matriz de 14 libros sí se detectaron “Pensamientos” y “Camino de servidumbre”; la fuente respondió HTTP 503 en algunas consultas. | Coincidencias parciales; disponibilidad inestable |
-| Epublandia | Ruta de búsqueda pendiente de verificar en el dominio actual `.app` | Se encontró el dominio actual, pero todavía no se ha confirmado el formulario ni sus parámetros. La API no envía una consulta inventada. | Portada disponible; buscador pendiente de auditoría |
-| Z-Library | GET `/s`, campo `q` | Llegó a `/s?q=Mero+cristianismo` y mostró página de búsqueda, sin ficha coincidente detectada. | Ruta corregida desde el formulario observado; coincidencia no confirmada |
+| Docer.ar | `https://docer.ar/show/?q=…` | `parseDocerCards`: lee `article.positions__search_main`, obtiene `item_id`, título y extensión; luego pide `POST /start/hash` para armar el enlace `/doc/<hash>` que usa el propio sitio. | Extracción implementada y probada con HTML real y pruebas unitarias. El sitio respondió HTTP 200 con 50 materiales en una consulta inicial, pero las consultas posteriores devolvieron HTTP 410 (Vercel había devuelto HTTP 404). El enlace `/doc/<hash>` también devolvió HTTP 410 al verificarlo desde el servidor. Se informa `error` mientras el sitio bloquee o no responda; no se intenta eludir el bloqueo. |
+| Z-Library | `https://z-lib.vc/s?q=…` | `parseZLibrary`: lee las fichas `resItemBox` con `data-book_id`, título y formato cuando está presente, y arma `https://z-lib.vc/book/<id>`. | Verificada: `Manifiesto comunista`, `Bambi` y `El principito` devolvieron 10 fichas cada una; una ficha directa `/book/manifiesto-comunista-28173` respondió HTTP 200 con el título del libro. `La asistenta` no devolvió fichas en su HTML y se informa `empty`. |
+| Mundo EPUB | `https://mundoepub.net/?s=…` | Extracto genérico más detección de página aparcada. | Sin resultados utilizables: el dominio responde con una página de aparcamiento de ParkLogic (`router.parklogic.com`) y Node/Vercel no pueden verificar su certificado (`UNABLE_TO_GET_ISSUER_CERT_LOCALLY`). Se informa `error` y no se desactiva la verificación TLS. |
+| Bookmate | Enlace manual a Google con `site:bookmate.com` | No se consulta desde el servidor. | Sin ruta de búsqueda propia confirmada; se mantiene como enlace manual y estado `error`, sin eludir Cloudflare ni iniciar sesión. |
+| Libronera | `https://libronera.com/?s=…` | `parseBookGrid`: lee solo `article.book-row` y toma el enlace del título dentro de la tarjeta. | Verificada: `La asistenta` devolvió 4 fichas y `El principito` 3; la ficha `https://libronera.com/la-asistenta-freida-mcfadden-epub/` respondió HTTP 200. |
+| Epubera | `https://epubera1.com/?s=…` | `parseBookGrid`, igual que Libronera. | Verificada: `La asistenta` devolvió 4 fichas, `Bambi` 1 y `El principito` 3; la ficha `https://epubera1.com/la-asistenta-freida-mcfadden-epub/` respondió HTTP 200. |
+| Lectulandia | `https://ww3.lectulandia.co/?s=…` | `parseLinks`: enlaces candidatos del mismo host, con filtro de navegación y series. | Verificada en varias consultas: `Manifiesto comunista` devolvió 3 fichas y `Bambi` 2; la ficha `https://ww3.lectulandia.co/book/el-manifiesto-comunista-ilustrado/` respondió HTTP 200. La disponibilidad puede variar entre consultas. |
+| Epublandia | `https://epublandia.app/search?q=…` | `parseEpublandia`: lee las fichas renderizadas `/books/<slug>` del HTML y descarta coincidencias difusas que no contienen todos los términos del título. | Verificada: `Bambi` devolvió la ficha `https://epublandia.app/books/bambi` (HTTP 200). Otras búsquedas sin coincidencias exactas devuelven `empty`; por ejemplo, se descarta `Cien años de confusión` al buscar `Cien años de soledad`. |
 
-## Matriz de los 14 libros
+## Comprobación de la API
 
-La prueba de integración ejecutó las 14 consultas contra las ocho fuentes configuradas. Detectó 3 candidatos en total para 2 de los 14 libros: dos fichas de “Pensamientos” y una de “Camino de servidumbre”, todas en Lectulandia. No detectó candidatos para los otros 12 títulos.
+El 29 de diciembre de 2026 se levantó el servidor local y se consultó `GET /api/search`:
 
-Esto **no** significa que los otros libros no existan: las respuestas vacías pueden deberse a la ausencia de coincidencias, a HTML distinto del extractor genérico, a bloqueos o a respuestas temporales. La prueba confirma que el flujo de la API responde y registra estados; todavía no valida una extracción satisfactoria en las ocho fuentes.
+- `q=Manifiesto comunista`: HTTP 200, 7 resultados únicos. Z-Library `ok` (10 enlaces) y Lectulandia `ok` (3); Docer `error` (HTTP 410), Mundo EPUB `error` (TLS), Bookmate `error` (manual), Libronera/Epubera/Epublandia `empty`.
+- `q=Bambi`: HTTP 200, 3 resultados únicos. Z-Library `ok` (10), Libronera `ok` (1), Epubera `ok` (1), Lectulandia `ok` (2) y Epublandia `ok` (1); Docer, Mundo EPUB y Bookmate `error`.
 
 ## Criterio de verificación
 
-Una fuente solo debe marcarse como verificada después de comprobar una consulta real con un término conocido, inspeccionar el HTML de respuesta y validar que los enlaces candidatos son fichas de libros y no páginas de navegación. Si un sitio exige sesión o bloquea automatización, se indica y se ofrece abrir la fuente original; no se intentan eludir controles de acceso.
+Una fuente solo se marca como verificada cuando una consulta real devuelve fichas y el enlace extraído corresponde a una página de libro, no a navegación del sitio. Si un sitio exige sesión, bloquea la automatización o su dominio está aparcado, se informa el estado real y se conserva el enlace de búsqueda original; no se intentan eludir controles de acceso ni se inventan resultados.
