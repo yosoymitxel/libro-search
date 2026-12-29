@@ -7,7 +7,7 @@ const plural = (n, one, many) => `${nf.format(n)} ${n === 1 ? one : many}`;
 const icon = name => `<svg class="ic"><use href="#i-${name}"/></svg>`;
 const STEP = 24;
 const ACCESS = { public: "Lectura libre", borrow: "Préstamo digital" };
-const GENRES = { Horror: "Terror", Mystery: "Misterio", Crime: "Policial", Thriller: "Suspenso", Adventure: "Aventura", Fantasy: "Fantasía", "Science Fiction": "Ciencia ficción", Humor: "Humor", Biography: "Biografía", History: "Historia", Philosophy: "Filosofía", Poetry: "Poesía", "Sci-Fi": "Ciencia ficción", Literary: "Literaria", Romance: "Romántica", Erotica: "Erótica", Drama: "Drama" };
+const GENRES = { Horror: "Terror", Mystery: "Misterio", Crime: "Policial", Thriller: "Suspenso", Adventure: "Aventura", Fantasy: "Fantasía", "Science Fiction": "Ciencia ficción", Historical: "Histórica", Humor: "Humor", Biography: "Biografía", History: "Historia", Philosophy: "Filosofía", Poetry: "Poesía", "Sci-Fi": "Ciencia ficción", Literary: "Literaria", Romance: "Romántica", Erotica: "Erótica", Drama: "Drama" };
 
 // Los nombres de idioma salen del navegador; Open Library usa códigos bibliográficos que él no conoce.
 const BIBLIOGRAPHIC = { ger: "de", fre: "fr", dut: "nl", chi: "zh", cze: "cs", gre: "el", rum: "ro", per: "fa", slo: "sk", ice: "is", baq: "eu", wel: "cy", arm: "hy", geo: "ka", mac: "mk", may: "ms", alb: "sq", bur: "my", tib: "bo" };
@@ -19,7 +19,7 @@ const languageName = code => {
 
 /* ---------- Estado: todo vive en la dirección, así atrás, recargar y compartir funcionan ---------- */
 const FILTERS = ["afinar", "idioma", "autor", "genero", "fuente", "desde", "hasta"];
-const PARAMS = ["q", ...FILTERS, "leer", "orden", "grupo", "tema", "obra"];
+const PARAMS = ["q", ...FILTERS, "leer", "orden", "grupo", "tema", "lista", "estado", "obra"];
 const readUrl = () => {
   const params = new URLSearchParams(location.search);
   return Object.fromEntries(PARAMS.map(name => [name, params.get(name) || ""]));
@@ -36,10 +36,10 @@ const urlFor = changes => {
   for (const [name, value] of Object.entries({ ...state, ...changes })) if (value) params.set(name, value);
   return `${location.pathname}${params.size ? `?${params}` : ""}`;
 };
-function go(changes, { replace = false } = {}) {
+function go(changes, { replace = false, mark = null } = {}) {
   const url = urlFor(changes);
   state = { ...state, ...changes };
-  history[replace ? "replaceState" : "pushState"](null, "", url);
+  history[replace ? "replaceState" : "pushState"](mark, "", url);
 }
 
 /* ---------- API propia; si no hay backend, los catálogos se consultan desde el navegador ---------- */
@@ -67,6 +67,24 @@ const drawRecent = () => {
     + (list.length ? '<button class="link" type="button" data-forget>Borrar recientes</button>' : "");
 };
 
+/* ---------- Guardados: el equivalente de "Precios que sigo" de Web-scrapping, en este navegador ---------- */
+const STATUS = { quiero: "Quiero leer", leyendo: "Leyendo", leido: "Leído" };
+const saved = {
+  get() { try { return JSON.parse(localStorage.getItem("guardados")) || {}; } catch { return {}; } },
+  toggle(work, status) {
+    const all = saved.get();
+    if (all[work.id]?.status === status) delete all[work.id];
+    else all[work.id] = { status, at: Date.now(), work };
+    try { localStorage.setItem("guardados", JSON.stringify(all)); return true; } catch { return false; }
+  },
+  data() {
+    const works = Object.values(saved.get()).sort((a, b) => b.at - a.at).map(entry => entry.work);
+    return { works, catalogs: [], total: works.length, hasMore: false };
+  }
+};
+const drawSavedCount = () => { $("saved-count").textContent = Object.keys(saved.get()).length || ""; };
+const statusChips = work => Object.entries(STATUS).map(([status, label]) => `<button class="chip" type="button" data-status="${status}" aria-pressed="${saved.get()[work.id]?.status === status}">${label}</button>`).join("");
+
 /* ---------- Filtros ---------- */
 // Misma sintaxis de "Afinar" que Web-scrapping: palabras = todas, "/" = cualquiera, "-" = excluir.
 function matchesTerms(text, query) {
@@ -85,12 +103,13 @@ const PREDICATES = {
   fuente: (work, value) => work.links.some(link => link.source === value),
   desde: (work, value) => work.year >= Number(value),
   hasta: (work, value) => work.year !== null && work.year <= Number(value),
-  leer: (work, value) => work.access === value
+  leer: (work, value) => work.access === value,
+  estado: (work, value) => saved.get()[work.id]?.status === value
 };
 // Los catálogos también buscan en descripciones y temas. Un libro de pocas ediciones que no nombra lo buscado
 // en título, autor ni serie queda aparte; uno muy editado se muestra, porque pudo coincidir por su título en otro idioma.
 function pool() {
-  if (state.tema) return data.works;
+  if (state.tema || state.lista) return data.works;
   const words = normalize(state.q).split(" ").filter(word => word.length > 1);
   const strong = data.works.filter(work => {
     const text = ` ${normalize([work.title, work.original, ...work.authors, work.series?.name].join(" "))}`;
@@ -154,7 +173,7 @@ function drawFilters() {
     paintRange();
   }
 
-  const chips = [["idioma", "spa", "En español"], ["leer", "public", ACCESS.public], ["leer", "borrow", ACCESS.borrow]];
+  const chips = [...(state.lista ? Object.entries(STATUS).map(([status, label]) => ["estado", status, label]) : []), ["idioma", "spa", "En español"], ["leer", "public", ACCESS.public], ["leer", "borrow", ACCESS.borrow]];
   $("quick").innerHTML = chips.map(([name, value, label]) => {
     const n = filterWorks(name).filter(work => PREDICATES[name](work, value)).length;
     return n || state[name] === value ? `<button class="chip" type="button" data-filter="${name}" data-value="${value}" aria-pressed="${state[name] === value}">${label} <b>${n}</b></button>` : "";
@@ -162,7 +181,7 @@ function drawFilters() {
 
   const active = FILTERS.filter(name => state[name]).length;
   $("filters-toggle").querySelector("span").textContent = active ? `Filtros (${active})` : "Filtros";
-  $("clear").hidden = !active && !state.leer;
+  $("clear").hidden = !active && !state.leer && !state.estado;
 }
 function paintRange() {
   const [from, to] = [$("f-desde"), $("f-hasta")];
@@ -176,13 +195,14 @@ function paintRange() {
 const blank = work => `<span class="blank" aria-hidden="true"><strong>${esc(work.title)}</strong><span>Sin portada</span></span>`;
 const cover = (work, size = "M") => `<span class="cover">${blank(work)}${work.cover ? `<img src="${esc(work.cover.replace(/-M\.jpg$/, `-${size}.jpg`))}" alt="" loading="lazy" decoding="async">` : ""}${state.grupo === "serie" && work.series?.position && size === "M" ? `<span class="nth" aria-label="Número ${esc(work.series.position)}">${esc(work.series.position)}</span>` : ""}</span>`;
 function card(work) {
+  const status = STATUS[saved.get()[work.id]?.status];
   const facts = [work.year, work.editions > 1 && plural(work.editions, "edición", "ediciones")].filter(Boolean).join(" · ");
   return `<li><a class="work" href="${esc(urlFor({ obra: work.id }))}" data-work="${esc(work.id)}">
     ${cover(work)}
     <span class="facts"><strong>${esc(work.title)}</strong>${work.original ? `<em>${esc(work.original)}</em>` : ""}
       <span class="author">${esc(work.authors.slice(0, 2).join(", ") || "Autor sin registrar")}</span>
       ${work.series && state.grupo !== "serie" ? `<span>${esc(work.series.name)}${work.series.position ? `, n.º ${esc(work.series.position)}` : ""}</span>` : ""}
-      ${facts ? `<span>${facts}</span>` : ""}${ACCESS[work.access] ? `<span class="access">${ACCESS[work.access]}</span>` : ""}</span>
+      ${facts ? `<span>${facts}</span>` : ""}${ACCESS[work.access] ? `<span class="access">${ACCESS[work.access]}</span>` : ""}${status ? `<span class="saved">${status}</span>` : ""}</span>
   </a></li>`;
 }
 const shelf = works => `<ul class="shelf">${works.map(card).join("")}</ul>`;
@@ -198,6 +218,7 @@ function draw() {
   if (!works.length) {
     $("works").innerHTML = loaded
       ? '<div class="empty"><strong>Ningún libro cumple estos filtros</strong><button class="btn" type="button" data-clear>Limpiar filtros</button></div>'
+      : state.lista ? '<div class="empty"><strong>Todavía no guardaste libros</strong><p class="mut">Abrí un libro y marcalo como “Quiero leer”, “Leyendo” o “Leído”. Quedan en este navegador.</p></div>'
       : '<div class="empty"><strong>Ningún catálogo tiene coincidencias</strong><p class="mut">Probá solo con el título o solo con el apellido del autor.</p></div>';
   } else if (state.grupo) {
     $("works").innerHTML = groupWorks(works).map(group => `<section class="group"><h3>${esc(group.title)} <span>${plural(group.items.length, "libro", "libros")}</span></h3>${shelf(group.items)}</section>`).join("");
@@ -222,17 +243,19 @@ function drawNotice() {
   $("notice").innerHTML = down.map(({ id, name, message }) => `${esc(name)} no está en estos resultados: ${esc(message.charAt(0).toLowerCase() + message.slice(1))}. <a href="${esc(CATALOGS.find(catalog => catalog.id === id).search(state.q))}" target="_blank" rel="noopener">Buscar allá</a>`).join("<br>");
 }
 async function search() {
-  const { q } = state;
+  const { q, lista } = state;
   const ticket = ++request;
-  document.body.dataset.view = q ? "results" : "home";
-  $("main").hidden = !q;
+  const name = lista ? "Guardados" : q;
+  document.body.dataset.view = name ? "results" : "home";
+  $("main").hidden = !name;
   $("query").value = q;
-  document.title = q ? `${q} · Libro Search` : "Libro Search";
-  if (!q) return void closeDetail();
-  $("heading").textContent = q;
+  document.title = name ? `${name} · Libro Search` : "Libro Search";
+  if (!name) return void closeDetail();
+  $("heading").textContent = name;
   shown = STEP;
-  drawSites();
-  data = cache.get(q);
+  $("sites").hidden = $("share").hidden = Boolean(lista);
+  if (!lista) drawSites();
+  data = lista ? saved.data() : cache.get(q);
   if (!data) {
     $("notice").hidden = $("more").hidden = $("aside").hidden = $("toolbar").hidden = $("filters").hidden = true;
     $("layout").classList.remove("solo");
@@ -254,6 +277,7 @@ async function search() {
     }
   }
   drawNotice();
+  if (!lista) drawSites(data.works);
   draw();
   openFromUrl();
 }
@@ -303,6 +327,7 @@ function drawDetail(work) {
       <div class="people">${work.authors.map(name => `<button class="link" type="button" data-q="${esc(name)}">${esc(name)}</button>`).join("")}</div>
       <dl class="data">${data.map(([term, value]) => `<dt>${term}</dt><dd>${value}</dd>`).join("")}</dl>
     </div></div>
+    <div class="chips" id="status" role="group" aria-label="Guardar como">${statusChips(work)}</div>
     <div class="reads">${first.map((link, i) => readLink(link, i === 0 && link.access !== "none" ? "" : "ghost")).join("")}
       ${rest.length ? `<details><summary>${plural(rest.length, "registro más", "registros más")} de esta obra</summary><div class="reads">${rest.map(link => readLink(link)).join("")}</div></details>` : ""}</div>
     <section class="editions" id="editions" aria-live="polite"></section>
@@ -336,15 +361,16 @@ function openFromUrl() {
 function closeDetail() { if ($("detail").open) $("detail").close(); }
 
 /* ---------- Buscadores de cada sitio ---------- */
-const siteLinks = (sites, q) => `<div class="chips">${sites.map(site => `<a class="chip" href="${esc(site.search(q))}" target="_blank" rel="noopener">${esc(site.name)}${icon("out")}</a>`).join("")}</div>`;
-async function drawSites() {
+const siteLinks = (sites, q, found) => `<div class="chips">${sites.map(site => `<a class="chip" href="${esc(site.search(q))}" target="_blank" rel="noopener">${esc(site.name)}${found?.[site.id] ? ` <b>${found[site.id]}</b>` : ""}${icon("out")}</a>`).join("")}</div>`;
+async function drawSites(works) {
   const { q } = state;
+  const found = works && Object.fromEntries(tally(works, work => new Set(work.links.map(link => link.source))));
   const info = await backend;
   const local = info?.sources.some(source => !CATALOGS.some(catalog => catalog.id === source.id));
   // Un backend que solo declara catálogos abiertos (Vercel) no muestra otros sitios.
   const others = !info || local ? (await import("./other-sites.js").catch(() => ({}))).OTHER_SITES : null;
   if (q !== state.q) return;
-  $("sites").innerHTML = `<h2>Buscar “${esc(q)}” en cada sitio</h2>${siteLinks(CATALOGS, q)}`
+  $("sites").innerHTML = `<h2>Buscar “${esc(q)}” en cada sitio</h2>${siteLinks(CATALOGS, q, found)}`
     + (others ? `<details><summary>Otros sitios, sin verificar</summary>${siteLinks(others, q)}${local ? '<button class="link" type="button" data-others>Consultar estos sitios desde acá</button><div id="others" aria-live="polite"></div>' : ""}</details>` : "");
 }
 async function searchOthers() {
@@ -375,7 +401,7 @@ function setFilter(changes) {
   shown = STEP;
   draw();
 }
-const clearFilters = () => { $("f-afinar").value = ""; setFilter({ ...Object.fromEntries(FILTERS.map(name => [name, ""])), leer: "" }); };
+const clearFilters = () => { $("f-afinar").value = ""; setFilter({ ...Object.fromEntries(FILTERS.map(name => [name, ""])), leer: "", estado: "" }); };
 
 $("search").addEventListener("submit", event => { event.preventDefault(); $("query").blur(); newSearch($("query").value); });
 $("more").addEventListener("click", loadMore);
@@ -414,6 +440,15 @@ document.addEventListener("click", event => {
   if (at("[data-retry]")) return search();
   if (at("[data-others]")) return searchOthers();
   if (at("[data-editions]")) return drawEditions(data.works.find(work => work.id === state.obra));
+  if (at("[data-status]")) {
+    const work = data.works.find(item => item.id === state.obra);
+    const { status } = at("[data-status]").dataset;
+    if (!saved.toggle(work, status)) return void ($("status").innerHTML = '<p class="mut">Este navegador no deja guardar datos.</p>');
+    $("status").innerHTML = statusChips(work);
+    $("status").querySelector(`[data-status="${status}"]`).focus();
+    drawSavedCount();
+    return draw();
+  }
   if (at("[data-filter]")) {
     const { filter, value } = at("[data-filter]").dataset;
     setFilter({ [filter]: state[filter] === value ? "" : value });
@@ -421,30 +456,38 @@ document.addEventListener("click", event => {
   }
   if (at("[data-close]") || event.target === $("detail")) return closeDetail();
   if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-  if (at("[data-home]")) { event.preventDefault(); go(EMPTY); search(); return; }
+  if (at("[data-home]") || at("[data-saved]")) {
+    event.preventDefault();
+    go({ ...EMPTY, lista: at("[data-saved]") ? "guardados" : "" });
+    return search();
+  }
   if (at("[data-work]")) {
     event.preventDefault();
     lastCard = at("[data-work]").dataset.work;
-    go({ obra: lastCard });
+    go({ obra: lastCard }, { mark: "ficha" });
     openFromUrl();
   }
 });
+// La lista se rearma al cerrar la ficha, así un libro que se sacó no desaparece mientras se lo mira.
+$("detail").addEventListener("close", () => { if (state.lista) { data = saved.data(); draw(); } });
 // Cerrar la ficha (Escape, fondo o botón) la saca también de la dirección.
 $("detail").addEventListener("close", event => {
   if (event.target.open) return; // se reabrió antes de que llegara el aviso
-  if (state.obra) go({ obra: "" }, { replace: true });
+  if (state.obra && history.state === "ficha") history.back(); // abierta desde el listado: no deja una entrada repetida
+  else if (state.obra) go({ obra: "" }, { replace: true });
   if (lastCard) document.querySelector(`[data-work="${CSS.escape(lastCard)}"]`)?.focus({ preventScroll: true });
 });
 // Si la portada no carga queda el título escrito que está detrás. Open Library responde 1×1 cuando no la tiene.
 document.addEventListener("error", event => { if (event.target.matches?.(".cover img")) event.target.remove(); }, true);
 document.addEventListener("load", event => { if (event.target.matches?.(".cover img") && event.target.naturalWidth < 2) event.target.remove(); }, true);
 addEventListener("popstate", () => {
-  const { q } = state;
+  const { q, lista } = state;
   state = readUrl();
-  if (state.q !== q || !data) return search();
+  if (state.q !== q || state.lista !== lista || !data) return search();
   draw();
   openFromUrl();
 });
 
 drawRecent();
+drawSavedCount();
 search();

@@ -9,10 +9,11 @@ Un estante, no un panel: la portada identifica el libro y la interfaz se corre.
 4. Buscadores de cada sitio, al final. El estado de un catálogo aparece solo si falla.
 
 ## Decisiones
-- **Color:** neutros y verde de Web-scrapping (sección Compras), para que las apps se sientan de la misma familia. El verde marca acción y filtro activo; el resto del color lo ponen las portadas. Claro u oscuro según el sistema.
-- **Letra:** Bricolage Grotesque en títulos y Onest en texto, también de Web-scrapping.
-- **Radios:** 4 px en portadas (son objetos), 8 en chips, 12 en controles, 16 en el buscador.
-- **Sombra:** solo en portadas. Una portada levantada al pasar el mouse es el único movimiento de la grilla.
+- **Identidad propia:** logo de libro abierto, fondo blanco y azul `#1a73e8`, como venía la web. De Web-scrapping se toman las funciones (chips con cantidad, Afinar, rango doble, orden, "Ver más", buscadores por sitio), no los colores ni la letra.
+- **Color:** el azul marca acción y filtro activo; el resto lo ponen las portadas.
+- **Letra:** Arial en peso normal y medio. Sin fuentes externas: carga antes y no compite con las portadas.
+- **Radios:** 4 px en portadas (son objetos), 8 en campos, píldora en botones, chips y buscador.
+- **Sombra:** en portadas y en el buscador, que es la acción principal. Una portada levantada al pasar el mouse es el único movimiento de la grilla.
 - **Título en español primero** cuando el catálogo tiene esa edición, con el original debajo.
 - **Sin portada:** el título escrito sobre gris y "Sin portada". Nunca una portada inventada.
 - **Portadas:** se piden al servicio de cada catálogo; no se copian al repo.
@@ -24,4 +25,4 @@ Un estante, no un panel: la portada identifica el libro y la interfaz se corre.
 - Nada de años, géneros ni series deducidos: si el catálogo no lo tiene, no se muestra.
 
 ## Antes de dar por lista una pantalla
-Revisarla a 390 y 1440 px, en claro y oscuro, con teclado, sin red y con un catálogo caído.
+Revisarla a 390 y 1440 px, con teclado, sin red y con un catálogo caído.

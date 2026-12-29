@@ -3,15 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f9f9ff" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff">
   <meta name="api-base" content="">
   <meta name="description" content="Buscá un libro por título, autor o tema: portada, ediciones, idiomas y dónde leerlo.">
   <title>Libro Search</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23146c2e'/%3E%3Cpath d='M6 9c4-1.6 7.3-.7 10 1.5V24c-2.7-2.2-6-3-10-1.5zM26 9c-4-1.6-7.3-.7-10 1.5V24c2.7-2.2 6-3 10-1.5z' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Onest:wght@400;500;600&display=swap">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a73e8'/%3E%3Cpath d='M6 9c4-1.6 7.3-.7 10 1.5V24c-2.7-2.2-6-3-10-1.5zM26 9c-4-1.6-7.3-.7-10 1.5V24c2.7-2.2 6-3 10-1.5z' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./public/styles.css">
   <script src="./public/app.js" type="module"></script>
 </head>
@@ -25,9 +21,9 @@
   </svg>
 
   <header class="top">
-    <a class="brand" href="./" data-home>Libro Search</a>
+    <a class="brand" href="./" data-home aria-label="Libro Search, inicio"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 7.5c4.2-1.8 8-.8 11 1.6v16c-3-2.4-6.8-3.4-11-1.6zM27 7.5c-4.2-1.8-8-.8-11 1.6v16c3-2.4 6.8-3.4 11-1.6zM16 9v16"/></svg><span>libro<span>search</span></span></a>
     <div class="intro">
-      <h1>Buscá un libro</h1>
+      <h1>Buscá libros por título, autor o tema</h1>
       <p>Portada, ediciones, idiomas y dónde leerlo, con datos de Open Library e Internet Archive.</p>
     </div>
     <form id="search" class="search" role="search">
@@ -35,6 +31,7 @@
       <input id="query" name="q" type="search" enterkeyhint="search" autocomplete="off" minlength="2" maxlength="120" required placeholder="Título, autor o tema" aria-label="Título, autor o tema">
       <button class="btn" type="submit">Buscar</button>
     </form>
+    <a class="chip saved-link" href="?lista=guardados" data-saved>Guardados <b id="saved-count"></b></a>
     <div class="starters">
       <div class="chips" id="recent" aria-label="Búsquedas recientes"></div>
       <div class="chips" aria-label="Ejemplos">

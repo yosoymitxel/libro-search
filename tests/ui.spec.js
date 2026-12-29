@@ -30,7 +30,7 @@ const titles = page => page.locator(".work[data-work] strong:not(.blank strong)"
 
 test("buscar un autor muestra portadas, título en español y dónde leer", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Buscá un libro" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Buscá libros/ })).toBeVisible();
   await find(page, "stephen king");
   await expect(page).toHaveURL(/\?q=stephen\+king$/);
   const card = page.locator('[data-work="OL81633W"]');
@@ -98,6 +98,28 @@ test("un catálogo caído se avisa y el resto se muestra", async ({ page }) => {
   await page.goto("/?q=stephen+king");
   await expect(page.locator("#notice")).toContainText("Internet Archive no está en estos resultados: respondió con error 503");
   await expect(page.locator(".work[data-work]").nth(5)).toBeVisible();
+});
+
+test("guardar un libro lo deja en Guardados con su estado y los mismos filtros", async ({ page }) => {
+  await page.goto("/?q=stephen+king&obra=OL81626W");
+  await page.getByRole("dialog").getByRole("button", { name: "Quiero leer" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Quiero leer" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-work="OL81626W"]')).toContainText("Quiero leer");
+  await page.locator('[data-work="OL81633W"]').click();
+  await page.getByRole("dialog").getByRole("button", { name: "Leído" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Guardados 2" }).click();
+  await expect(page.locator(".work[data-work]")).toHaveCount(2);
+  await page.reload();
+  await page.locator("#quick").getByRole("button", { name: /Leído/ }).click();
+  expect(await titles(page)).toEqual(["El resplandor"]);
+  await page.locator('[data-work="OL81633W"]').click();
+  await page.getByRole("dialog").getByRole("button", { name: "Leído" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("link", { name: "Guardados 1" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "stephen king" })).toBeVisible();
 });
 
 test("sin resultados y sin conexión se explican", async ({ page }) => {

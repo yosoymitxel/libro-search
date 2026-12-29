@@ -16,6 +16,8 @@ Auditado el 29/12/2026 en la web publicada (GitHub Pages) y en el código. "Ante
 | Filtrar y ordenar | — | Acotar | No existía | Alta | Idioma, autor, género, catálogo, años, lectura; 5 órdenes; grupos por serie, autor o década |
 | Atrás, recargar, compartir | Botones del navegador | Volver a lo mismo | Se perdía la búsqueda | Alta | Todo el estado va en la dirección |
 | Ver ediciones | Toca un libro | Ediciones | No existía | Media | Ficha con ediciones por idioma, español primero |
+| Guardar para después | Marca "Quiero leer", "Leyendo" o "Leído" | Lista propia | No existía | Media | Guardados, en este navegador, con los mismos filtros y grupos |
+| Ruido en los resultados | Busca un título | Ese libro primero | Sin separar | Media | Lo que solo menciona la búsqueda queda detrás de un botón |
 | Sin resultados o sin red | — | Qué hacer | Mensaje sobre el backend | Media | Motivo y botón para reintentar o limpiar |
 
 `index.html` y `public/index.html` eran dos copias que se habían separado (textos, cantidad de fuentes y enlaces distintos). Queda solo `index.html`.
