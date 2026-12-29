@@ -85,6 +85,14 @@ test("la ficha agrupa ediciones por idioma, se comparte por enlace y atrás vuel
   await expect(page).not.toHaveURL(/obra=/);
 });
 
+test("lo que solo menciona la búsqueda queda aparte", async ({ page }) => {
+  await page.goto("/?q=Mero+cristianismo");
+  await expect(page.locator(".work[data-work]")).toHaveCount(1);
+  await page.getByRole("button", { name: "Ver también 1 libro que solo lo menciona" }).click();
+  await expect(page.locator(".work[data-work]")).toHaveCount(2);
+  await expect(page).toHaveURL(/tema=1/);
+});
+
 test("un catálogo caído se avisa y el resto se muestra", async ({ page }) => {
   await page.route("https://archive.org/advancedsearch.php*", route => json(route, {}, 503));
   await page.goto("/?q=stephen+king");

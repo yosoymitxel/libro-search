@@ -7,7 +7,7 @@ const plural = (n, one, many) => `${nf.format(n)} ${n === 1 ? one : many}`;
 const icon = name => `<svg class="ic"><use href="#i-${name}"/></svg>`;
 const STEP = 24;
 const ACCESS = { public: "Lectura libre", borrow: "Préstamo digital" };
-const GENRES = { Horror: "Terror", Mystery: "Misterio", Crime: "Policial", Thriller: "Suspenso", Adventure: "Aventura", Fantasy: "Fantasía", "Science Fiction": "Ciencia ficción", Humor: "Humor", Biography: "Biografía", History: "Historia", Philosophy: "Filosofía", Poetry: "Poesía" };
+const GENRES = { Horror: "Terror", Mystery: "Misterio", Crime: "Policial", Thriller: "Suspenso", Adventure: "Aventura", Fantasy: "Fantasía", "Science Fiction": "Ciencia ficción", Humor: "Humor", Biography: "Biografía", History: "Historia", Philosophy: "Filosofía", Poetry: "Poesía", "Sci-Fi": "Ciencia ficción", Literary: "Literaria", Romance: "Romántica", Erotica: "Erótica", Drama: "Drama" };
 
 // Los nombres de idioma salen del navegador; Open Library usa códigos bibliográficos que él no conoce.
 const BIBLIOGRAPHIC = { ger: "de", fre: "fr", dut: "nl", chi: "zh", cze: "cs", gre: "el", rum: "ro", per: "fa", slo: "sk", ice: "is", baq: "eu", wel: "cy", arm: "hy", geo: "ka", mac: "mk", may: "ms", alb: "sq", bur: "my", tib: "bo" };
@@ -19,7 +19,7 @@ const languageName = code => {
 
 /* ---------- Estado: todo vive en la dirección, así atrás, recargar y compartir funcionan ---------- */
 const FILTERS = ["afinar", "idioma", "autor", "genero", "fuente", "desde", "hasta"];
-const PARAMS = ["q", ...FILTERS, "leer", "orden", "grupo", "obra"];
+const PARAMS = ["q", ...FILTERS, "leer", "orden", "grupo", "tema", "obra"];
 const readUrl = () => {
   const params = new URLSearchParams(location.search);
   return Object.fromEntries(PARAMS.map(name => [name, params.get(name) || ""]));
@@ -87,7 +87,18 @@ const PREDICATES = {
   hasta: (work, value) => work.year !== null && work.year <= Number(value),
   leer: (work, value) => work.access === value
 };
-const filterWorks = except => data.works.filter(work => Object.entries(PREDICATES).every(([name, test]) => name === except || !state[name] || test(work, state[name])));
+// Los catálogos también buscan en descripciones y temas. Un libro de pocas ediciones que no nombra lo buscado
+// en título, autor ni serie queda aparte; uno muy editado se muestra, porque pudo coincidir por su título en otro idioma.
+function pool() {
+  if (state.tema) return data.works;
+  const words = normalize(state.q).split(" ").filter(word => word.length > 1);
+  const strong = data.works.filter(work => {
+    const text = ` ${normalize([work.title, work.original, ...work.authors, work.series?.name].join(" "))}`;
+    return work.editions >= 5 || words.every(word => text.includes(` ${word}`));
+  });
+  return strong.length ? strong : data.works;
+}
+const filterWorks = except => pool().filter(work => Object.entries(PREDICATES).every(([name, test]) => name === except || !state[name] || test(work, state[name])));
 const byYear = direction => (a, b) => (a.year === null) - (b.year === null) || direction * (a.year - b.year);
 const SORTS = {
   ediciones: (a, b) => b.editions - a.editions,
@@ -135,7 +146,7 @@ function drawFilters() {
   $("f-orden").value = state.orden;
   $("f-grupo").value = state.grupo;
 
-  const years = data.works.map(work => work.year).filter(Boolean);
+  const years = pool().map(work => work.year).filter(Boolean);
   const [min, max] = [Math.min(...years), Math.max(...years)];
   $("range").hidden = !(max > min);
   if (max > min) {
@@ -162,7 +173,7 @@ function paintRange() {
 }
 
 /* ---------- Tarjetas ---------- */
-const blank = work => `<span class="blank"><strong>${esc(work.title)}</strong><span>Sin portada</span></span>`;
+const blank = work => `<span class="blank" aria-hidden="true"><strong>${esc(work.title)}</strong><span>Sin portada</span></span>`;
 const cover = (work, size = "M") => `<span class="cover">${blank(work)}${work.cover ? `<img src="${esc(work.cover.replace(/-M\.jpg$/, `-${size}.jpg`))}" alt="" loading="lazy" decoding="async">` : ""}${state.grupo === "serie" && work.series?.position && size === "M" ? `<span class="nth" aria-label="Número ${esc(work.series.position)}">${esc(work.series.position)}</span>` : ""}</span>`;
 function card(work) {
   const facts = [work.year, work.editions > 1 && plural(work.editions, "edición", "ediciones")].filter(Boolean).join(" · ");
@@ -180,7 +191,8 @@ function draw() {
   const works = filterWorks();
   if (SORTS[state.orden]) works.sort(SORTS[state.orden]);
   drawFilters();
-  const loaded = data.works.length;
+  const loaded = pool().length;
+  const aside = data.works.length - loaded;
   $("count").textContent = !loaded ? "" : works.length < loaded ? `${nf.format(works.length)} de ${plural(loaded, "libro cargado", "libros cargados")}`
     : data.hasMore ? `${plural(loaded, "libro cargado", "libros cargados")} de unos ${nf.format(data.total)}` : plural(loaded, "libro", "libros");
   if (!works.length) {
@@ -193,6 +205,8 @@ function draw() {
     $("works").innerHTML = shelf(works.slice(0, shown));
   }
   const hidden = state.grupo ? 0 : works.length - shown;
+  $("aside").hidden = !aside;
+  $("aside").textContent = `Ver también ${plural(aside, "libro que solo lo menciona", "libros que solo lo mencionan")}`;
   $("more").hidden = hidden <= 0 && !data.hasMore;
   $("more").disabled = false;
   $("more").textContent = hidden > 0 ? `Ver más (${nf.format(hidden)})` : "Traer más libros";
@@ -220,7 +234,7 @@ async function search() {
   drawSites();
   data = cache.get(q);
   if (!data) {
-    $("notice").hidden = $("more").hidden = $("toolbar").hidden = $("filters").hidden = true;
+    $("notice").hidden = $("more").hidden = $("aside").hidden = $("toolbar").hidden = $("filters").hidden = true;
     $("layout").classList.remove("solo");
     $("count").textContent = "Buscando en los catálogos…";
     $("works").innerHTML = `<div class="shelf skel" aria-hidden="true">${'<div class="work"><span class="cover"></span><span><i></i><i></i></span></div>'.repeat(10)}</div>`;
@@ -367,6 +381,7 @@ $("search").addEventListener("submit", event => { event.preventDefault(); $("que
 $("more").addEventListener("click", loadMore);
 $("filters").addEventListener("submit", event => event.preventDefault());
 $("clear").addEventListener("click", clearFilters);
+$("aside").addEventListener("click", () => setFilter({ tema: "1" }));
 $("filters-toggle").addEventListener("click", event => event.currentTarget.setAttribute("aria-expanded", String($("filters").classList.toggle("open"))));
 for (const name of ["idioma", "autor", "genero", "fuente", "orden", "grupo"]) $(`f-${name}`).addEventListener("change", event => setFilter({ [name]: event.target.value }));
 let typing;

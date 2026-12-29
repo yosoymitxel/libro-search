@@ -46,9 +46,12 @@ const bestAccess = (a, b) => ACCESS_RANK[a] >= ACCESS_RANK[b] ? a : b;
 export const olCover = (id, size = "M") => id > 0 ? `https://covers.openlibrary.org/b/id/${id}-${size}.jpg` : "";
 
 async function getJson(url, options) {
+  const start = Date.now();
   const response = await fetch(url, { headers: options.headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
-  return response.json();
+  const body = await response.json();
+  options.log?.(`${new URL(url).hostname} ${Date.now() - start} ms`);
+  return body;
 }
 
 function fromOpenLibrary(doc) {
@@ -151,6 +154,13 @@ export function mergeWorks(...groups) {
     }
     for (const key of keys) if (!index.has(key)) index.set(key, found || item);
   }
+  // "Stephen king" y "Michael Kelly." son el mismo nombre escrito distinto: vale la primera forma vista.
+  const names = new Map();
+  for (const work of works) work.authors = unique(work.authors.map(name => {
+    const key = normalize(name);
+    if (!names.has(key)) names.set(key, name.replace(/(\p{L}{2,})\.$/u, "$1"));
+    return names.get(key);
+  }));
   return works;
 }
 

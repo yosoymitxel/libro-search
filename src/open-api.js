@@ -1,6 +1,6 @@
 import { CATALOGS, listEditions, searchWorks } from "../public/catalogs.js";
 
-const options = () => ({ headers: { "user-agent": "LibroSearch/0.2", accept: "application/json" }, googleKey: process.env.GOOGLE_BOOKS_KEY });
+const options = () => ({ headers: { "user-agent": "LibroSearch/0.2", accept: "application/json" }, googleKey: process.env.GOOGLE_BOOKS_KEY, log: console.log });
 const CACHE = "public, max-age=300, s-maxage=86400, stale-while-revalidate=604800";
 const fail = (status, error) => ({ status, body: { error }, cache: "no-store" });
 

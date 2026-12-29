@@ -63,6 +63,8 @@ test("mismo título con otro autor no se une, y sin autor tampoco", () => {
     { ...base, id: "d", title: "Justicia", authors: [] }
   ]);
   assert.equal(works.length, 4);
+  const [first, second] = mergeWorks([{ ...base, id: "e", title: "Uno", authors: ["Stephen King"] }, { ...base, id: "f", title: "Dos", authors: ["Stephen king"] }]);
+  assert.deepEqual(first.authors, second.authors);
 });
 
 test("“Autor, Título” se repite solo con el título", async () => {
