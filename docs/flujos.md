@@ -27,5 +27,5 @@ Referencias: Web-scrapping (chips con cantidad, "Afinar", rango doble, "Ver más
 ## Límites conocidos
 
 - Los datos son los del catálogo, con sus errores: Open Library fecha *'Salem's Lot* en 1959.
-- Los filtros actúan sobre los libros cargados (80 al buscar y 40 más por tanda), no sobre todo el catálogo.
+- Los filtros actúan sobre los libros cargados (unos 100 al buscar y 24 más por tanda), no sobre todo el catálogo.
 - El campo de serie falta en muchas obras (por ejemplo, la trilogía Bill Hodges).

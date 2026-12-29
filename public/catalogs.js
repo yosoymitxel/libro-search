@@ -7,8 +7,9 @@ export const CATALOGS = [
   { id: "google-books", name: "Google Books", base: "https://books.google.com", search: q => `https://books.google.com/books?q=${encodeURIComponent(q)}` }
 ];
 
-// Open Library busca la edición en español de cada obra: con 100 por tanda pasaba los 12 s en autores muy editados.
-const PAGE_SIZE = 40;
+// Open Library busca la edición en español de cada obra: con 100 por tanda pasaba los 12 s en
+// autores muy editados. 24 llena la primera pantalla y el resto llega de fondo.
+const PAGE_SIZE = 24;
 const TIMEOUT_MS = 20_000;
 const OL = "https://openlibrary.org";
 const OL_FIELDS = "key,title,author_name,first_publish_year,cover_i,language,edition_count,ebook_access,genre_name,number_of_pages_median,series_name,series_position,editions,editions.key,editions.title,editions.language,editions.cover_i";

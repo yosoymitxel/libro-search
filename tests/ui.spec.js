@@ -41,6 +41,21 @@ test("buscar un autor muestra portadas, título en español y dónde leer", asyn
   await expect(page.locator("#notice")).toBeHidden();
 });
 
+test("las tandas siguientes llegan solas y se suman sin repetir", async ({ page }) => {
+  const king = fixture.openLibrary["stephen king"];
+  const pages = [];
+  await page.route("https://openlibrary.org/search.json*", route => {
+    const n = Number(new URL(route.request().url()).searchParams.get("page"));
+    pages.push(n);
+    return json(route, { numFound: 60, docs: king.slice((n - 1) * 4, n * 4) });
+  });
+  await page.route("https://archive.org/advancedsearch.php*", route => json(route, { response: { docs: [] } }));
+  await page.goto("/?q=stephen+king");
+  await expect(page.locator(".work[data-work]")).toHaveCount(king.length);
+  await expect(page.locator("#count")).toHaveText("11 libros");
+  expect(pages).toEqual([1, 2, 3]);
+});
+
 test("filtros, orden y grupos quedan en la dirección y sobreviven a recargar", async ({ page }) => {
   await page.goto("/?q=stephen+king");
   await page.locator("#quick").getByRole("button", { name: /En español/ }).click();

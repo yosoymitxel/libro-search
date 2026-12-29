@@ -153,6 +153,7 @@ function drawFilters() {
   const select = (name, label, values, text) => {
     const box = $(`f-${name}`);
     if (state[name] && !values.some(([value]) => value === state[name])) values = [...values, [state[name], 0]];
+    if (box === document.activeElement && box.value === state[name] && box.options.length) return; // puede estar desplegado
     box.innerHTML = `<option value="">${label}</option>` + values.map(([value, n]) => `<option value="${esc(value)}">${esc(text(value))} (${n})</option>`).join("");
     box.value = state[name];
     box.closest("label").hidden = values.length < 2 && !state[name];
@@ -209,6 +210,7 @@ const shelf = works => `<ul class="shelf">${works.map(card).join("")}</ul>`;
 
 function draw() {
   const works = filterWorks();
+  let html;
   if (SORTS[state.orden]) works.sort(SORTS[state.orden]);
   drawFilters();
   const loaded = pool().length;
@@ -216,15 +218,17 @@ function draw() {
   $("count").textContent = !loaded ? "" : works.length < loaded ? `${nf.format(works.length)} de ${plural(loaded, "libro cargado", "libros cargados")}`
     : data.hasMore ? `${plural(loaded, "libro cargado", "libros cargados")} de unos ${nf.format(data.total)}` : plural(loaded, "libro", "libros");
   if (!works.length) {
-    $("works").innerHTML = loaded
+    html = loaded
       ? '<div class="empty"><strong>Ningún libro cumple estos filtros</strong><button class="btn" type="button" data-clear>Limpiar filtros</button></div>'
       : state.lista ? '<div class="empty"><strong>Todavía no guardaste libros</strong><p class="mut">Abrí un libro y marcalo como “Quiero leer”, “Leyendo” o “Leído”. Quedan en este navegador.</p></div>'
       : '<div class="empty"><strong>Ningún catálogo tiene coincidencias</strong><p class="mut">Probá solo con el título o solo con el apellido del autor.</p></div>';
   } else if (state.grupo) {
-    $("works").innerHTML = groupWorks(works).map(group => `<section class="group"><h3>${esc(group.title)} <span>${plural(group.items.length, "libro", "libros")}</span></h3>${shelf(group.items)}</section>`).join("");
+    html = groupWorks(works).map(group => `<section class="group"><h3>${esc(group.title)} <span>${plural(group.items.length, "libro", "libros")}</span></h3>${shelf(group.items)}</section>`).join("");
   } else {
-    $("works").innerHTML = shelf(works.slice(0, shown));
+    html = shelf(works.slice(0, shown));
   }
+  // Las tandas que llegan de fondo no tocan lo que ya está en pantalla: ni parpadeo ni foco perdido.
+  if ($("works").drawn !== html) $("works").innerHTML = $("works").drawn = html;
   const hidden = state.grupo ? 0 : works.length - shown;
   $("aside").hidden = !aside;
   $("aside").textContent = `Ver también ${plural(aside, "libro que solo lo menciona", "libros que solo lo mencionan")}`;
@@ -260,6 +264,7 @@ async function search() {
     $("notice").hidden = $("more").hidden = $("aside").hidden = $("toolbar").hidden = $("filters").hidden = true;
     $("layout").classList.remove("solo");
     $("count").textContent = "Buscando en los catálogos…";
+    $("works").drawn = "";
     $("works").innerHTML = `<div class="shelf skel" aria-hidden="true">${'<div class="work"><span class="cover"></span><span><i></i><i></i></span></div>'.repeat(10)}</div>`;
     try {
       const result = await fetchWorks(q, 1);
@@ -268,8 +273,7 @@ async function search() {
       if (result.catalogs[0].ok) cache.set(q, result);
       data = result;
       recent.add(q);
-      // La segunda tanda llega sola, para que filtros y grupos tengan más con qué trabajar.
-      if (result.hasMore) fetchNext(result).then(() => { if (data === result) draw(); }, () => {});
+      loadBehind(result);
     } catch {
       if (ticket !== request) return;
       $("count").textContent = "";
@@ -289,6 +293,15 @@ async function fetchNext(current) {
     Object.assign(current, { page: next.page, hasMore: next.hasMore, works: mergeWorks(current.works, next.works) });
   }).finally(() => { current.next = null; });
   return current.next;
+}
+// Tres tandas más llegan solas, para que filtros y grupos tengan con qué trabajar.
+async function loadBehind(current) {
+  try {
+    while (data === current && current.hasMore && current.page < 4) {
+      await fetchNext(current);
+      if (data === current) draw();
+    }
+  } catch { /* queda el botón "Traer más libros" */ }
 }
 async function loadMore() {
   const visible = $("works").querySelectorAll(".work").length;
