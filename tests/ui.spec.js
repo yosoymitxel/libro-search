@@ -133,6 +133,8 @@ test("guardar un libro lo deja en Guardados con su estado y los mismos filtros",
   await page.getByRole("dialog").getByRole("button", { name: "Leído" }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("link", { name: "Guardados 1" })).toBeVisible();
+  // Cerrar la ficha también vuelve atrás en el historial: hay que esperarlo antes de volver otra vez.
+  await expect(page).not.toHaveURL(/obra=/);
   await page.goBack();
   await expect(page.getByRole("heading", { name: "stephen king" })).toBeVisible();
 });
@@ -145,6 +147,7 @@ test("sin resultados y sin conexión se explican", async ({ page }) => {
   await page.goto("/?q=stephen+king");
   await expect(page.getByText("No se pudo buscar")).toBeVisible();
   await page.unrouteAll();
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort());
   await page.route(/openlibrary\.org\/search/, route => json(route, { numFound: 1, docs: fixture.openLibrary["stephen king"].slice(0, 1) }));
   await page.route("**/api/**", route => route.fulfill({ status: 404, contentType: "text/html", body: "no" }));
   await page.getByRole("button", { name: "Reintentar" }).click();
