@@ -3,23 +3,13 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATALOGS } from "../public/catalogs.js";
+import { SITES as SOURCES } from "../public/other-sites.js";
 import { handleOpenApi } from "./open-api.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
 const TIMEOUT_MS = 9000;
 const USER_AGENT = "LibroSearch/0.1 (personal research; contact: local project)";
-const SOURCES = [
-  { id: "docer", name: "Docer.ar", base: "https://docer.ar", search: q => `https://docer.ar/show/?q=${encodeURIComponent(q)}` },
-  { id: "z-library", name: "Z-Library", base: "https://z-lib.vc", search: q => `https://z-lib.vc/s?q=${encodeURIComponent(q)}` },
-  { id: "pdf-drive", name: "PDF Drive", base: "https://pdfdrive.pw", search: q => `https://pdfdrive.pw/?q=${encodeURIComponent(q)}` },
-  { id: "mundo-epub", name: "Mundo EPUB", base: "https://mundoepub.net", search: q => `https://mundoepub.net/?s=${encodeURIComponent(q)}` },
-  { id: "bookmate", name: "Bookmate", base: "https://bookmate.com", search: () => "https://bookmate.com/", searchMode: "blocked-unverified" },
-  { id: "libronera", name: "Libronera", base: "https://libronera.com", search: q => `https://libronera.com/?s=${encodeURIComponent(q)}` },
-  { id: "epubera", name: "Epubera", base: "https://epubera1.com", search: q => `https://epubera1.com/?s=${encodeURIComponent(q)}` },
-  { id: "lectulandia", name: "Lectulandia", base: "https://ww3.lectulandia.co", search: q => `https://ww3.lectulandia.co/?s=${encodeURIComponent(q)}` },
-  { id: "epublandia", name: "Epublandia", base: "https://epublandia.app", search: q => `https://epublandia.app/search?q=${encodeURIComponent(q)}` }
-];
 
 function decodeEntities(value) {
   return value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
@@ -81,7 +71,7 @@ function parseLinks(html, source, query, finalUrl = source.base) {
 }
 async function searchSource(source, query) {
   const searchUrl = source.search(query);
-  if (source.searchMode === "blocked-unverified") {
+  if (source.manual) {
     return {
       source: source.name, sourceId: source.id, status: "error",
       message: "No se confirmó una ruta de búsqueda válida; no se usa una URL de consulta inventada",

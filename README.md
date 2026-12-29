@@ -2,7 +2,7 @@
 
 **Aplicación:** https://yosoymitxel.github.io/libro-search/
 
-Buscador de libros por título, autor o tema. Muestra una ficha por obra, con portada, ediciones, idiomas y dónde leerla, a partir de catálogos abiertos.
+Buscador de libros por título, autor o tema. Muestra una ficha por obra, con portada, ediciones, idiomas y dónde leerla, a partir de catálogos abiertos, y arma la búsqueda en los nueve sitios del proyecto y en Google (PDF y EPUB).
 
 ## Tecnologías
 

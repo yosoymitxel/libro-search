@@ -1,4 +1,5 @@
 import { CATALOGS, listEditions, mergeWorks, normalize, searchWorks } from "./catalogs.js";
+import { GOOGLE, SITES } from "./other-sites.js";
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -19,7 +20,7 @@ const languageName = code => {
 
 /* ---------- Estado: todo vive en la dirección, así atrás, recargar y compartir funcionan ---------- */
 const FILTERS = ["afinar", "idioma", "autor", "genero", "fuente", "desde", "hasta"];
-const PARAMS = ["q", ...FILTERS, "leer", "orden", "grupo", "tema", "lista", "estado", "obra"];
+const PARAMS = ["q", ...FILTERS, "leer", "orden", "grupo", "tema", "lista", "estado", "obra", "vista"];
 const readUrl = () => {
   const params = new URLSearchParams(location.search);
   return Object.fromEntries(PARAMS.map(name => [name, params.get(name) || ""]));
@@ -257,8 +258,10 @@ async function search() {
   if (!name) return void closeDetail();
   $("heading").textContent = name;
   shown = STEP;
-  $("sites").hidden = $("share").hidden = Boolean(lista);
-  if (!lista) drawSites();
+  $("sites").hidden = $("share").hidden = $("tabs").hidden = Boolean(lista);
+  $("hits").hidden = true;
+  drawView();
+  if (!lista) { drawLinks(); drawSites(); probeSites(q); }
   data = lista ? saved.data() : cache.get(q);
   if (!data) {
     $("notice").hidden = $("more").hidden = $("aside").hidden = $("toolbar").hidden = $("filters").hidden = true;
@@ -283,7 +286,7 @@ async function search() {
     }
   }
   drawNotice();
-  if (!lista) drawSites(data.works);
+  if (!lista) drawSites();
   draw();
   openFromUrl();
 }
@@ -299,7 +302,7 @@ async function loadBehind(current) {
   try {
     while (data === current && current.hasMore && current.page < 4) {
       await fetchNext(current);
-      if (data === current) draw();
+      if (data === current) { draw(); drawSites(); }
     }
   } catch { /* queda el botón "Traer más libros" */ }
 }
@@ -380,30 +383,63 @@ function openFromUrl() {
 }
 function closeDetail() { if ($("detail").open) $("detail").close(); }
 
-/* ---------- Buscadores de cada sitio ---------- */
-const siteLinks = (sites, q, found) => `<div class="chips">${sites.map(site => `<a class="chip" href="${esc(site.search(q))}" target="_blank" rel="noopener">${esc(site.name)}${found?.[site.id] ? ` <b>${found[site.id]}</b>` : ""}${icon("out")}</a>`).join("")}</div>`;
-async function drawSites(works) {
-  const { q } = state;
-  const found = works && Object.fromEntries(tally(works, work => new Set(work.links.map(link => link.source))));
-  const info = await backend;
-  const local = info?.sources.some(source => !CATALOGS.some(catalog => catalog.id === source.id));
-  // Un backend que solo declara catálogos abiertos (Vercel) no muestra otros sitios.
-  const others = !info || local ? (await import("./other-sites.js").catch(() => ({}))).OTHER_SITES : null;
-  if (q !== state.q) return;
-  $("sites").innerHTML = `<h2>Buscar “${esc(q)}” en cada sitio</h2>${siteLinks(CATALOGS, q, found)}`
-    + (others ? `<details><summary>Otros sitios, sin verificar</summary>${siteLinks(others, q)}${local ? '<button class="link" type="button" data-others>Consultar estos sitios desde acá</button><div id="others" aria-live="polite"></div>' : ""}</details>` : "");
+/* ---------- Sitios: enlaces generados, consulta desde el servidor propio y estado al pie ---------- */
+const ALL_LINKS = [...SITES, ...CATALOGS, ...GOOGLE];
+const domain = url => new URL(url).hostname.replace(/^www\./, "");
+const linkRow = (site, href, text) => `<li><a href="${esc(href)}" target="_blank" rel="noopener">
+  <span class="tile"><span aria-hidden="true">${esc(site.name.slice(0, 2))}</span><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain(site.base))}&sz=64" alt="" loading="lazy"></span>
+  <span><strong>${esc(site.name)}</strong><span class="mut">${esc(text)}</span></span>${icon("out")}</a></li>`;
+const drawLinks = () => { $("links").innerHTML = ALL_LINKS.map(site => linkRow(site, site.search(state.q), `Buscar “${state.q}”`)).join(""); };
+function drawView() {
+  const vista = state.lista ? "" : state.vista;
+  $("main").dataset.vista = vista;
+  for (const tab of $("tabs").children) tab.setAttribute("aria-pressed", String(tab.dataset.vista === vista));
 }
-async function searchOthers() {
-  const box = $("others");
-  box.innerHTML = '<p class="mut">Consultando…</p>';
-  try {
-    const { results, sources } = await api(`search?${new URLSearchParams({ q: state.q })}`);
-    const label = { ok: "con enlaces", empty: "sin coincidencias detectadas", unsupported: "formato no compatible", error: "no disponible" };
-    box.innerHTML = `<p class="mut">${sources.map(source => `${esc(source.source)}: ${label[source.status]}`).join(" · ")}</p>
-      <ul class="found">${results.map(item => `<li><a href="${esc(item.url)}" target="_blank" rel="noopener">${esc(item.title)}</a> <span class="mut">${esc([item.source, ...(item.alsoFoundAt || [])].join(", "))}</span></li>`).join("")}</ul>`;
-  } catch {
-    box.innerHTML = '<p class="mut">No se pudo consultar estos sitios.</p>';
+
+const probes = new Map(); // búsqueda → { results, sources } | "error"; solo con src/server.js, que consulta los nueve sitios
+let canProbe = false;
+async function probeSites(q) {
+  canProbe = Boolean((await backend)?.sources.some(source => source.id === SITES[0].id));
+  if (!canProbe) return;
+  if (state.q === q && !state.lista) drawSites();
+  if (!probes.has(q)) probes.set(q, await api(`search?${new URLSearchParams({ q })}`).catch(() => "error"));
+  if (state.q === q && !state.lista) { drawSites(); drawHits(); }
+  if (probes.get(q) === "error") probes.delete(q); // la próxima vez se reintenta
+}
+function drawHits() {
+  const { results = [] } = probes.get(state.q) || {};
+  $("hits").hidden = !results.length;
+  $("hits").innerHTML = `<h3>En tus sitios <span>${plural(results.length, "enlace", "enlaces")}</span></h3><ul class="links">${results.map(item => {
+    const site = SITES.find(({ id }) => id === item.sourceId);
+    return linkRow({ ...site, name: item.title }, item.url, [item.source, ...(item.alsoFoundAt || []), item.format].join(" · "));
+  }).join("")}</ul>`;
+}
+// Mismo pie que Web-scrapping: qué se pudo leer, qué no, y siempre el enlace directo.
+function drawSites() {
+  const { q } = state;
+  const probe = probes.get(q);
+  const counts = new Map(tally(data?.works || [], work => new Set(work.links.map(link => link.source))));
+  const status = new Map((data?.catalogs || []).map(({ id, ok }) => [id, ok ? "empty" : "error"]));
+  if (probe === "error") for (const { id } of SITES) status.set(id, "error");
+  for (const row of probe?.sources || []) {
+    status.set(row.sourceId, row.status);
+    if (row.results.length) counts.set(row.sourceId, row.results.length);
   }
+  const groups = { ok: [], empty: [], error: [], pending: [], direct: [] };
+  for (const site of [...SITES, ...CATALOGS]) {
+    const known = status.get(site.id);
+    groups[counts.has(site.id) ? "ok" : known === "empty" ? "empty" : known ? "error" : SITES.includes(site) && !canProbe ? "direct" : "pending"].push(site);
+  }
+  groups.ok.sort((a, b) => counts.get(b.id) - counts.get(a.id));
+  const group = (title, note, sites) => sites.length ? `<section><h3>${title} <span>${note}</span></h3><div class="chips">${sites.map(site =>
+    `<a class="chip" href="${esc(site.search(q))}" target="_blank" rel="noopener">${esc(site.name)}${counts.has(site.id) ? ` <b>${nf.format(counts.get(site.id))}</b>` : ""}${icon("out")}</a>`).join("")}</div></section>` : "";
+  $("sites").innerHTML = `<h2>Buscar “${esc(q)}” en cada sitio</h2>`
+    + group("Con resultados", "", groups.ok)
+    + group("Consultando", "", groups.pending)
+    + group("Tus sitios", "Esta web no los lee sola: se abren con tu búsqueda", groups.direct)
+    + group("Sin coincidencias", "Puede que el libro esté igual", groups.empty)
+    + group("Sin respuesta automática", "Bloquean o fallaron: buscá a mano", groups.error)
+    + group("Archivos en Google", "", GOOGLE);
 }
 
 /* ---------- Eventos ---------- */
@@ -412,7 +448,7 @@ function newSearch(q) {
   q = q.trim().slice(0, 120);
   if (q.length < 2) return;
   closeDetail();
-  go({ ...EMPTY, q, orden: state.orden, grupo: state.grupo });
+  go({ ...EMPTY, q, orden: state.orden, grupo: state.grupo, vista: state.vista });
   search();
   scrollTo(0, 0);
 }
@@ -458,7 +494,7 @@ document.addEventListener("click", event => {
   if (at("[data-forget]")) return recent.set([]);
   if (at("[data-clear]")) return clearFilters();
   if (at("[data-retry]")) return search();
-  if (at("[data-others]")) return searchOthers();
+  if (at("#tabs button")) { go({ vista: at("#tabs button").dataset.vista }); return drawView(); }
   if (at("[data-editions]")) return drawEditions(data.works.find(work => work.id === state.obra));
   if (at("[data-status]")) {
     const work = data.works.find(item => item.id === state.obra);
@@ -498,16 +534,19 @@ $("detail").addEventListener("close", event => {
   if (lastCard) document.querySelector(`[data-work="${CSS.escape(lastCard)}"]`)?.focus({ preventScroll: true });
 });
 // Si la portada no carga queda el título escrito que está detrás. Open Library responde 1×1 cuando no la tiene.
-document.addEventListener("error", event => { if (event.target.matches?.(".cover img")) event.target.remove(); }, true);
+document.addEventListener("error", event => { if (event.target.matches?.(".cover img, .tile img")) event.target.remove(); }, true);
 document.addEventListener("load", event => { if (event.target.matches?.(".cover img") && event.target.naturalWidth < 2) event.target.remove(); }, true);
 addEventListener("popstate", () => {
   const { q, lista } = state;
   state = readUrl();
   if (state.q !== q || state.lista !== lista || !data) return search();
+  drawView();
   draw();
   openFromUrl();
 });
 
+$("directory").innerHTML = [...SITES, ...CATALOGS].map(site => linkRow(site, site.base, domain(site.base))).join("");
+$("links-count").textContent = ALL_LINKS.length;
 drawRecent();
 drawSavedCount();
 search();

@@ -24,7 +24,7 @@
     <a class="brand" href="./" data-home aria-label="Libro Search, inicio"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 7.5c4.2-1.8 8-.8 11 1.6v16c-3-2.4-6.8-3.4-11-1.6zM27 7.5c-4.2-1.8-8-.8-11 1.6v16c3-2.4 6.8-3.4 11-1.6zM16 9v16"/></svg><span>libro<span>search</span></span></a>
     <div class="intro">
       <h1>Buscá libros por título, autor o tema</h1>
-      <p>Portada, ediciones, idiomas y dónde leerlo, con datos de Open Library e Internet Archive.</p>
+      <p>Portadas y ediciones, y tu búsqueda lista para abrir en cada sitio.</p>
     </div>
     <form id="search" class="search" role="search">
       <svg class="ic"><use href="#i-search"/></svg>
@@ -40,6 +40,10 @@
         <button class="chip soft" type="button" data-q="La mente de los justos">La mente de los justos</button>
       </div>
     </div>
+    <nav class="directory" aria-labelledby="directory-title">
+      <h2 id="directory-title">Dónde buscar</h2>
+      <ul class="links" id="directory"></ul>
+    </nav>
   </header>
 
   <main id="main" hidden>
@@ -50,7 +54,13 @@
       </div>
       <button class="link" id="share" type="button"><svg class="ic"><use href="#i-share"/></svg><span>Compartir</span></button>
     </div>
+    <div class="tabs" id="tabs" role="group" aria-label="Qué ver">
+      <button type="button" data-vista="">Libros</button>
+      <button type="button" data-vista="enlaces">Enlaces por sitio <b id="links-count"></b></button>
+    </div>
     <p class="notice" id="notice" hidden></p>
+    <ul class="links" id="links"></ul>
+    <section class="hits" id="hits" aria-live="polite" hidden></section>
 
     <div class="layout" id="layout">
       <form class="filters" id="filters" aria-label="Filtros">
@@ -80,7 +90,7 @@
       </section>
     </div>
 
-    <section class="sites" id="sites" aria-label="Buscar en cada sitio"></section>
+    <section class="sites" id="sites" aria-label="Estado de cada sitio"></section>
   </main>
 
   <dialog id="detail" aria-labelledby="detail-title"></dialog>

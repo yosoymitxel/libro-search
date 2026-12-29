@@ -6,7 +6,7 @@ Un estante, no un panel: la portada identifica el libro y la interfaz se corre.
 1. Buscador. Al entrar ocupa la pantalla; con resultados pasa a una fila.
 2. Portadas con título, autor y dónde se puede leer.
 3. Filtros y orden, al costado en PC y plegados en teléfono, para que la primera pantalla muestre libros.
-4. Buscadores de cada sitio, al final. El estado de un catálogo aparece solo si falla.
+4. Sitios: en la portada, en la pestaña "Enlaces por sitio" (un toque desde los resultados) y al pie, agrupados por estado como en Web-scrapping: con resultados, sin coincidencias, sin respuesta automática. Son parte central de la app: no se pliegan ni se esconden.
 
 ## Decisiones
 - **Identidad propia:** logo de libro abierto, fondo blanco y azul `#1a73e8`, como venía la web. De Web-scrapping se toman las funciones (chips con cantidad, Afinar, rango doble, orden, "Ver más", buscadores por sitio), no los colores ni la letra.

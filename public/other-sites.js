@@ -1,15 +1,22 @@
-// Sitios que el usuario agregó al proyecto. Son enlaces a sus propios buscadores; no se suben a Vercel (.vercelignore).
+// Los nueve sitios que eligió el usuario (AGENTS.md) y las dos búsquedas de archivos en Google.
+// Los usan la interfaz y src/server.js. No quitarlos ni esconderlos.
 const q = encodeURIComponent;
-export const OTHER_SITES = [
-  { name: "Docer.ar", search: t => `https://docer.ar/show/?q=${q(t)}` },
-  { name: "Z-Library", search: t => `https://z-lib.vc/s?q=${q(t)}` },
-  { name: "PDF Drive", search: t => `https://pdfdrive.pw/?q=${q(t)}` },
-  { name: "Mundo EPUB", search: t => `https://mundoepub.net/?s=${q(t)}` },
-  { name: "Bookmate", search: t => `https://www.google.com/search?q=${q(`site:bookmate.com "${t}"`)}` },
-  { name: "Libronera", search: t => `https://libronera.com/?s=${q(t)}` },
-  { name: "Epubera", search: t => `https://epubera1.com/?s=${q(t)}` },
-  { name: "Lectulandia", search: t => `https://ww3.lectulandia.co/?s=${q(t)}` },
-  { name: "Epublandia", search: t => `https://epublandia.app/search?q=${q(t)}` },
-  { name: "Google: PDF", search: t => `https://www.google.com/search?q=${q(`"${t.replace(/["\\]/g, " ").trim()}" filetype:pdf`)}` },
-  { name: "Google: EPUB", search: t => `https://www.google.com/search?q=${q(`"${t.replace(/["\\]/g, " ").trim()}" filetype:epub`)}` }
+const google = text => `https://www.google.com/search?q=${q(text)}`;
+const quoted = text => `"${text.replace(/["\\]/g, " ").trim()}"`;
+
+export const SITES = [
+  { id: "docer", name: "Docer.ar", base: "https://docer.ar", search: t => `https://docer.ar/show/?q=${q(t)}` },
+  { id: "z-library", name: "Z-Library", base: "https://z-lib.vc", search: t => `https://z-lib.vc/s?q=${q(t)}` },
+  { id: "pdf-drive", name: "PDF Drive", base: "https://pdfdrive.pw", search: t => `https://pdfdrive.pw/?q=${q(t)}` },
+  { id: "mundo-epub", name: "Mundo EPUB", base: "https://mundoepub.net", search: t => `https://mundoepub.net/?s=${q(t)}` },
+  // Bookmate no tiene una ruta de búsqueda confirmada: se busca con Google y el servidor no lo consulta.
+  { id: "bookmate", name: "Bookmate", base: "https://bookmate.com", search: t => google(`site:bookmate.com ${quoted(t)}`), manual: true },
+  { id: "libronera", name: "Libronera", base: "https://libronera.com", search: t => `https://libronera.com/?s=${q(t)}` },
+  { id: "epubera", name: "Epubera", base: "https://epubera1.com", search: t => `https://epubera1.com/?s=${q(t)}` },
+  { id: "lectulandia", name: "Lectulandia", base: "https://ww3.lectulandia.co", search: t => `https://ww3.lectulandia.co/?s=${q(t)}` },
+  { id: "epublandia", name: "Epublandia", base: "https://epublandia.app", search: t => `https://epublandia.app/search?q=${q(t)}` }
+];
+export const GOOGLE = [
+  { id: "google-pdf", name: "Google: PDF", base: "https://www.google.com", search: t => google(`${quoted(t)} filetype:pdf`) },
+  { id: "google-epub", name: "Google: EPUB", base: "https://www.google.com", search: t => google(`${quoted(t)} filetype:epub`) }
 ];

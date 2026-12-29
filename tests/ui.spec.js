@@ -136,7 +136,7 @@ test("guardar un libro lo deja en Guardados con su estado y los mismos filtros",
   // Cerrar la ficha también vuelve atrás en el historial: hay que esperarlo antes de volver otra vez.
   await expect(page).not.toHaveURL(/obra=/);
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "stephen king" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "stephen king", exact: true })).toBeVisible();
 });
 
 test("sin resultados y sin conexión se explican", async ({ page }) => {
@@ -154,19 +154,44 @@ test("sin resultados y sin conexión se explican", async ({ page }) => {
   await expect(page.locator(".work[data-work]")).toHaveCount(1);
 });
 
-test("los sitios externos siguen disponibles y un backend de catálogos abiertos no los muestra", async ({ page }) => {
+test("sin servidor propio están los nueve sitios, los catálogos y Google, con la búsqueda puesta", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#directory a")).toHaveCount(12);
   await page.goto("/?q=Mero+cristianismo");
-  await page.getByText("Otros sitios, sin verificar").click();
+  await expect(page.locator(".work[data-work]").first()).toBeVisible();
   await expect(page.locator("#sites .chip")).toHaveCount(14);
-  await expect(page.getByRole("link", { name: "Docer.ar" })).toHaveAttribute("href", "https://docer.ar/show/?q=Mero%20cristianismo");
-  await expect(page.getByRole("link", { name: "Bookmate" })).toHaveAttribute("href", /google\.com\/search\?q=.*site%3Abookmate\.com/);
-  await expect(page.getByRole("link", { name: "Google: PDF" })).toHaveAttribute("href", /filetype%3Apdf/);
+  const direct = page.locator("#sites section").filter({ hasText: "Tus sitios" });
+  await expect(direct.getByRole("link")).toHaveCount(9);
+  await expect(page.locator("#sites section").filter({ hasText: "Con resultados" }).getByRole("link", { name: /Open Library/ })).toBeVisible();
+  await expect(page.locator("#sites section").filter({ hasText: "Sin respuesta automática" }).getByRole("link", { name: "Google Books" })).toBeVisible();
 
-  await page.route("**/api/sources", route => json(route, { sources: [{ id: "open-library" }, { id: "internet-archive" }, { id: "google-books" }] }));
-  await page.route("**/api/works*", route => json(route, { query: "Mero cristianismo", page: 1, total: 0, hasMore: false, works: [], catalogs: [{ id: "open-library", ok: true }] }));
-  await page.goto("/?q=Mero+cristianismo");
-  await expect(page.locator("#sites .chip")).toHaveCount(3);
-  await expect(page.getByText("Otros sitios")).toHaveCount(0);
+  await page.getByRole("button", { name: "Enlaces por sitio 14" }).click();
+  await expect(page).toHaveURL(/vista=enlaces/);
+  const links = page.locator("#links");
+  await expect(links.getByRole("link")).toHaveCount(14);
+  await expect(page.locator("#works")).toBeHidden();
+  await expect(links.getByRole("link", { name: /Docer\.ar/ })).toHaveAttribute("href", "https://docer.ar/show/?q=Mero%20cristianismo");
+  await expect(links.getByRole("link", { name: /Bookmate/ })).toHaveAttribute("href", /google\.com\/search\?q=site%3Abookmate\.com/);
+  await expect(links.getByRole("link", { name: /Google: PDF/ })).toHaveAttribute("href", /filetype%3Apdf/);
+  await page.reload();
+  await expect(links).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#works")).toBeVisible();
+});
+
+test("con el servidor propio se consultan los nueve sitios y el pie dice cuál respondió", async ({ page }) => {
+  const row = (sourceId, source, status, results = []) => ({ sourceId, source, status, results });
+  const hit = { title: "Libro de prueba", url: "https://ww3.lectulandia.co/book/prueba/", format: "Página del libro", source: "Lectulandia", sourceId: "lectulandia" };
+  await page.route("**/api/sources", route => json(route, { sources: [{ id: "docer" }, { id: "open-library" }] }));
+  await page.route("**/api/works*", route => json(route, { page: 1, total: 0, hasMore: false, works: [], catalogs: [{ id: "open-library", ok: true }, { id: "internet-archive", ok: false, name: "Internet Archive", message: "Respondió con error 503" }] }));
+  await page.route("**/api/search?*", route => json(route, { results: [hit], sources: [row("lectulandia", "Lectulandia", "ok", [hit]), row("docer", "Docer.ar", "error"), row("libronera", "Libronera", "empty")] }));
+  await page.goto("/?q=prueba");
+  await expect(page.locator("#hits").getByRole("link", { name: /Libro de prueba/ })).toHaveAttribute("href", hit.url);
+  const group = title => page.locator("#sites section").filter({ hasText: title });
+  await expect(group("Con resultados").getByRole("link", { name: "Lectulandia 1" })).toBeVisible();
+  await expect(group("Sin coincidencias").getByRole("link", { name: "Libronera" })).toBeVisible();
+  await expect(group("Sin respuesta automática").getByRole("link", { name: "Docer.ar" })).toHaveAttribute("href", "https://docer.ar/show/?q=prueba");
+  await expect(group("Sin respuesta automática").getByRole("link", { name: "Internet Archive" })).toBeVisible();
 });
 
 test("en 360 px no hay desborde y los filtros se abren con su botón", async ({ page }) => {
