@@ -18,6 +18,7 @@ Un estante, no un panel: la portada identifica el libro y la interfaz se corre.
 - **Sin portada:** el título escrito sobre gris y "Sin portada". Nunca una portada inventada.
 - **Portadas:** se piden al servicio de cada catálogo; no se copian al repo.
 - **Número de serie** sobre la portada solo al agrupar por serie, donde el orden importa.
+- **Acordeones:** el mismo chevron de los desplegables, a la derecha, en vez del triángulo del navegador, que cambia según el equipo.
 - **Ficha en panel lateral:** deja ver el listado y se cierra con Escape o atrás.
 
 ## Reglas de datos

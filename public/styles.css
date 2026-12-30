@@ -7,6 +7,7 @@
   --warn-c: #fef7e0; --warn-onc: #5f4300;
   --r-md: 8px; --r-pill: 999px; --ease: cubic-bezier(.2, 0, 0, 1);
   --sans: Arial, Helvetica, sans-serif;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--line) transparent; }
@@ -173,7 +174,10 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 .data .link { min-height: 0; color: var(--tx); text-align: left; }
 .reads { display: grid; gap: 8px; }
 .reads .btn { justify-content: space-between; }
-.detail summary { min-height: 44px; padding-block: 10px; color: var(--mut); cursor: pointer; }
+.detail summary { display: flex; align-items: center; gap: 6px; min-height: 44px; padding-block: 10px; color: var(--mut); cursor: pointer; list-style: none; }
+.detail summary::-webkit-details-marker { display: none; }
+.detail summary::after { content: ""; flex: none; width: 18px; height: 18px; margin-left: auto; background: currentColor; -webkit-mask: var(--chevron) center / contain no-repeat; mask: var(--chevron) center / contain no-repeat; transition: transform .16s var(--ease); }
+.detail details[open] > summary::after { transform: rotate(180deg); }
 .detail summary:hover { color: var(--tx); }
 .editions h3 { font: 500 19px var(--sans); }
 .editions details { border-top: 1px solid var(--line); }
